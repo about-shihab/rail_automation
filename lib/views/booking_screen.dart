@@ -14,7 +14,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../models/auth_session.dart';
 import '../utils/app_theme.dart';
@@ -405,14 +404,21 @@ class _BookingScreenState extends State<BookingScreen> {
   Future<void> _openExternalPaymentLink(String raw) async {
     try {
       var target = raw;
+      Uri? browserFallback;
       if (raw.toLowerCase().startsWith('intent:')) {
         final fallback = RegExp(
           r'S\.browser_fallback_url=([^;]+)',
         ).firstMatch(raw)?.group(1);
+        if (fallback != null) {
+          final candidate = Uri.tryParse(Uri.decodeComponent(fallback));
+          if (candidate?.scheme == 'https' || candidate?.scheme == 'http') {
+            browserFallback = candidate;
+          }
+        }
         final scheme = RegExp(r';scheme=([^;]+)').firstMatch(raw)?.group(1);
         if (scheme != null) {
           target = raw
-              .replaceFirst(RegExp(r'^intent:', caseSensitive: false), scheme + ':')
+              .replaceFirst(RegExp(r'^intent:', caseSensitive: false), '$scheme:')
               .split('#Intent')
               .first;
         } else if (fallback != null) {
@@ -425,7 +431,14 @@ class _BookingScreenState extends State<BookingScreen> {
         await _controller?.loadRequest(uri);
         return;
       }
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      var opened = false;
+      try {
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {}
+      if (!opened && browserFallback != null) {
+        await _controller?.loadRequest(browserFallback);
+        return;
+      }
       if (!opened && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
