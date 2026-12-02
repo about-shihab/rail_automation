@@ -57,7 +57,7 @@ void main() {
     auth: session ?? auth,
   );
 
-  test('401 refreshes securely and retries with new authorization', () async {
+  test('401 picks up a newly saved valid session and retries with new authorization', () async {
     final calls = <http.Request>[];
     await SecureStore.write('rail_action_token', 'old-action');
     await http.runWithClient(
@@ -66,30 +66,24 @@ void main() {
       },
       () => MockClient((req) async {
         calls.add(req);
-        if (req.url.path.endsWith('sign-in')) {
-          expect(jsonDecode(req.body), {
-            'mobile_number': '01700000000',
-            'password': 'test-password',
-            'cft_response': 'fresh-cft',
-          });
-          expect(req.headers.containsKey('Authorization'), isFalse);
-          expect(req.headers['X-Device-Id'], 'device');
-          return http.Response(
-            '{"data":{"access_token":"new-session","success":true}}',
-            200,
+        if (req.headers['Authorization'] == 'Bearer old-session') {
+          await AuthSession.save(
+            AuthSession(
+              token: 'new-session',
+              deviceId: 'device',
+              deviceKey: 'key',
+              phoneNumber: '01700000000',
+            ),
           );
+          return http.Response('{}', 401);
         }
-        return http.Response(
-          '{}',
-          req.headers['Authorization'] == 'Bearer old-session' ? 401 : 200,
-        );
+        return http.Response('{}', 200);
       }),
     );
-    expect(calls.length, 3);
-    expect(challenges, 1);
+    expect(calls.length, 2);
+    expect(challenges, 0);
     expect((await AuthSession.load())!.token, 'new-session');
-    expect(await SecureStore.read('rail_action_token'), isNull);
-    expect(calls.last.headers.containsKey('X-Action-Token'), isFalse);
+    expect(calls.last.headers['Authorization'], 'Bearer new-session');
   });
 
   test('seat-layout session recovery requires a new CFT token instead of replaying the first', () async {
@@ -119,17 +113,22 @@ void main() {
         ]);
       },
       () => MockClient((req) async {
-        if (req.url.path.endsWith('sign-in')) {
-          return http.Response(
-            '{"data":{"access_token":"renewed-session"}}',
-            200,
-          );
-        }
         submitted.add(req.url.queryParameters['cft_response']);
-        return http.Response('{}', submitted.length == 1 ? 401 : 200);
+        if (submitted.length == 1) {
+          await AuthSession.save(
+            AuthSession(
+              token: 'renewed-session',
+              deviceId: 'device',
+              deviceKey: 'key',
+              phoneNumber: '01700000000',
+            ),
+          );
+          return http.Response('{}', 401);
+        }
+        return http.Response('{}', 200);
       }),
     );
-    expect(challenges, 1);
+    expect(challenges, 0);
   });
 
   test('only explicit wrong credentials produce the login redirect error', () async {
@@ -165,46 +164,37 @@ void main() {
       () async {
         await expectLater(
           request(),
-          throwsA(isA<RailwayCredentialsRejected>()),
+          throwsA(isA<LoginRecoveryRequired>()),
         );
       },
-      () => MockClient(
-        (req) async => req.url.path.endsWith('sign-in')
-            ? http.Response(
-                '{"messages":{"message":"Username or password is incorrect"}}',
-                422,
-              )
-            : http.Response('{}', 401),
-      ),
+      () => MockClient((_) async => http.Response('{}', 401)),
     );
     expect((await AuthSession.load())!.token, auth.token);
   });
 
-  test('cancelled verification allows an immediate recovery retry', () async {
-    TurnstileGate.instance.workerAcquire = (_) async {
-      challenges++;
-      return challenges == 1 ? null : 'fresh-cft';
-    };
-    var logins = 0;
+  test('401 without a newer session throws LoginRecoveryRequired and recovers once saved', () async {
     await http.runWithClient(
       () async {
         await expectLater(request(), throwsA(isA<LoginRecoveryRequired>()));
         expect(await SecureStore.read('rail_login_attempt_at'), isNull);
+        await AuthSession.save(
+          AuthSession(
+            token: 'renewed',
+            deviceId: 'device',
+            deviceKey: 'key',
+            phoneNumber: '01700000000',
+          ),
+        );
         expect((await request()).statusCode, 200);
       },
       () => MockClient((req) async {
-        if (req.url.path.endsWith('sign-in')) {
-          logins++;
-          return http.Response('{"data":{"access_token":"renewed"}}', 200);
-        }
         return http.Response(
           '{}',
           req.headers['Authorization'] == 'Bearer old-session' ? 401 : 200,
         );
       }),
     );
-    expect(logins, 1);
-    expect(challenges, 2);
+    expect(challenges, 0);
   });
 
   test(
@@ -222,7 +212,7 @@ void main() {
               isA<LoginRecoveryRequired>().having(
                 (e) => e.message,
                 'message',
-                contains('Tap Log in'),
+                contains('sign in again'),
               ),
             ),
           );
@@ -236,7 +226,7 @@ void main() {
     },
   );
 
-  test('expired JWT refreshes before sending the operation', () async {
+  test('expired JWT requires login recovery unless a newer valid session exists', () async {
     final jwt =
         'e30.${base64Url.encode(utf8.encode('{"exp":1}')).replaceAll('=', '')}.sig';
     final expired = AuthSession(
@@ -249,61 +239,60 @@ void main() {
     final paths = <String>[];
     await http.runWithClient(
       () async {
+        await expectLater(
+          request(session: expired),
+          throwsA(isA<LoginRecoveryRequired>()),
+        );
+        await AuthSession.save(
+          AuthSession(
+            token: 'renewed',
+            deviceId: 'device',
+            deviceKey: 'key',
+            phoneNumber: '01700000000',
+          ),
+        );
         expect((await request(session: expired)).statusCode, 200);
       },
       () => MockClient((req) async {
         paths.add(req.url.path);
-        return http.Response(
-          req.url.path.endsWith('sign-in')
-              ? '{"data":{"access_token":"renewed"}}'
-              : '{}',
-          200,
-        );
+        return http.Response('{}', 200);
       }),
     );
-    expect(paths.first, endsWith('sign-in'));
-    expect(paths.length, 2);
+    expect(paths, [endsWith('search-trips-v2')]);
   });
 
-  test('concurrent invalid sessions share a single login', () async {
-    var logins = 0;
+  test('concurrent invalid sessions share a single refresh', () async {
     await http.runWithClient(
       () async {
-        final responses = await Future.wait([request(), request()]);
-        expect(responses.every((r) => r.statusCode == 200), isTrue);
-      },
-      () => MockClient((req) async {
-        if (req.url.path.endsWith('sign-in')) {
-          logins++;
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-          return http.Response('{"data":{"access_token":"renewed"}}', 200);
-        }
-        return http.Response(
-          '{}',
-          req.headers['Authorization'] == 'Bearer old-session' ? 401 : 200,
+        await expectLater(
+          Future.wait([request(), request()]),
+          throwsA(isA<LoginRecoveryRequired>()),
         );
-      }),
+      },
+      () => MockClient((req) async => http.Response('{}', 401)),
     );
-    expect(logins, 1);
   });
 
-  test('explicit invalid-session 403 recovers while missing credentials stop login', () async {
-    var logins = 0;
+  test('explicit invalid-session 403 recovers when newer session saved, else throws LoginRecoveryRequired', () async {
     await http.runWithClient(
       () async {
         expect((await request()).statusCode, 200);
       },
       () => MockClient((req) async {
-        if (req.url.path.endsWith('sign-in')) {
-          logins++;
-          return http.Response('{"data":{"access_token":"renewed"}}', 200);
+        if (req.headers['Authorization'] == 'Bearer old-session') {
+          await AuthSession.save(
+            AuthSession(
+              token: 'renewed',
+              deviceId: 'device',
+              deviceKey: 'key',
+              phoneNumber: '01700000000',
+            ),
+          );
+          return http.Response('{"message":"Invalid session"}', 403);
         }
-        return req.headers['Authorization'] == 'Bearer old-session'
-            ? http.Response('{"message":"Invalid session"}', 403)
-            : http.Response('{}', 200);
+        return http.Response('{}', 200);
       }),
     );
-    expect(logins, 1);
     await AuthSession.save(auth);
     await AuthSession.clearSavedUserCredentials();
     await SecureStore.delete('rail_login_attempt_at');
@@ -354,7 +343,7 @@ void main() {
   );
 
   test(
-    'repeated rejection is bounded and login cooldown prevents storms',
+    'repeated rejection never triggers background sign-in storms',
     () async {
       var logins = 0;
       await http.runWithClient(
@@ -365,12 +354,11 @@ void main() {
         () => MockClient((req) async {
           if (req.url.path.endsWith('sign-in')) {
             logins++;
-            return http.Response('{"data":{"access_token":"renewed"}}', 200);
           }
           return http.Response('{}', 401);
         }),
       );
-      expect(logins, 1);
+      expect(logins, 0);
     },
   );
 

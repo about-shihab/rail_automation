@@ -204,34 +204,32 @@ void main() {
     () async {
       await AuthSession.save(auth);
       await AuthSession.saveUserCredentials('01700000000', 'test-password');
-      gate.workerAcquire = (label) async =>
-          '${label == 'Railway login' ? 'login' : 'seat'}-proof-${++generated}';
+      gate.workerAcquire = (label) async => 'seat-proof-${++generated}';
       final seats = <http.Request>[];
-      final logins = <http.Request>[];
       await http.runWithClient(
         () => load(),
         () => MockClient((request) async {
-          if (request.url.path.endsWith('sign-in')) {
-            logins.add(request);
-            return http.Response(
-              '{"data":{"access_token":"renewed-session"}}',
-              200,
-            );
-          }
           seats.add(request);
-          return seats.length == 1
-              ? http.Response('{}', 401)
-              : http.Response('{"data":{"seatLayout":[]}}', 200);
+          if (seats.length == 1) {
+            await AuthSession.save(
+              AuthSession(
+                token: 'renewed-session',
+                deviceId: 'device',
+                deviceKey: 'key',
+                phoneNumber: '01700000000',
+              ),
+            );
+            return http.Response('{}', 401);
+          }
+          return http.Response('{"data":{"seatLayout":[]}}', 200);
         }),
       );
       expect(seats, hasLength(2));
-      expect(logins, hasLength(1));
       expect(seats.map((r) => r.url.queryParameters['cft_response']), [
         'seat-proof-1',
-        'seat-proof-3',
+        'seat-proof-2',
       ]);
       expect(seats.last.headers['Authorization'], 'Bearer renewed-session');
-      expect(logins.single.body, contains('login-proof-2'));
     },
   );
 
