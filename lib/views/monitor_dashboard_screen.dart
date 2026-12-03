@@ -18,7 +18,7 @@ import '../services/login_flow.dart';
 import '../utils/app_theme.dart';
 import '../utils/friendly_error.dart';
 import '../utils/railway_stations.dart';
-import '../widgets/scenic_rail_header.dart';
+import '../design/components.dart';
 import 'app_shell.dart';
 import 'booking_screen.dart';
 import 'recharge_credit_dialog.dart';
@@ -26,32 +26,24 @@ import 'reservation_screen.dart';
 import 'seat_booking_screen.dart';
 
 // ─── Design tokens (local to this screen) ──────────────────────────────────────
-const _kGreen = Color(0xFF10B981);
-const _kAmber = Color(0xFFF59E0B);
-const _kRed = Color(0xFFEF4444);
-const _kBlue = Color(0xFF3B82F6);
+const _kGreen = RailPalette.emerald;
+const _kAmber = RailPalette.amber;
+const _kRed = RailPalette.rose;
+const _kBlue = RailPalette.indigo;
 
-Color _surface(bool dark) => dark ? const Color(0xFF131D24) : Colors.white;
-Color _surfaceAlt(bool dark) =>
-    dark ? const Color(0xFF0F1A1E) : const Color(0xFFF6F8FA);
-Color _outline(bool dark) =>
-    dark ? Colors.white.withValues(alpha: 0.09) : const Color(0xFFE5E9EE);
+Color _surface(bool dark) => AppColors.cardBg(dark);
+Color _surfaceAlt(bool dark) => AppColors.inputFill(dark);
+Color _outline(bool dark) => AppColors.cardBorder(dark).withValues(alpha: 0.8);
 
-BoxDecoration _cardDeco(bool dark, {Color? accent, double radius = 22}) {
+BoxDecoration _cardDeco(bool dark, {Color? accent, double radius = Radii.xl}) {
   return BoxDecoration(
     color: _surface(dark),
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(
-      color: accent != null ? accent.withValues(alpha: 0.45) : _outline(dark),
-      width: accent != null ? 1.4 : 1,
+      color: accent != null ? accent.withValues(alpha: 0.4) : _outline(dark),
+      width: accent != null ? 1.3 : 1,
     ),
-    boxShadow: [
-      BoxShadow(
-        color: (accent ?? Colors.black).withValues(alpha: dark ? 0.18 : 0.07),
-        blurRadius: 22,
-        offset: const Offset(0, 8),
-      ),
-    ],
+    boxShadow: Shadows.card(dark),
   );
 }
 
@@ -513,78 +505,101 @@ class _ScenicMonitorAppBar extends StatelessWidget
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => const Size.fromHeight(128);
 
   @override
   Widget build(BuildContext context) {
     final lang = LanguageService.of(context);
-    final low = credits <= 0;
+    final (Color tone, String status) = isScheduled
+        ? (AppColors.indigo, lang.tr('Scheduled', 'নির্ধারিত'))
+        : isMonitoring
+        ? (AppColors.primary, lang.tr('Live', 'লাইভ'))
+        : (Colors.white70, lang.tr('Idle', 'নিষ্ক্রিয়'));
 
-    return ScenicRailHeader(
-      compact: true,
-      sceneOpacity: 0.85,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          child: Row(
-            children: [
-              const AppBrandIcon(size: 34),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Rail Pro',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.4,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () => RechargeCreditDialog.show(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: low ? _kAmber : Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: low
-                          ? const Color(0xFFD97706)
-                          : Colors.white.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        low ? Icons.add_circle_rounded : Icons.stars_rounded,
-                        size: 15,
-                        color: low ? Colors.black87 : AppColors.accent,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        low
-                            ? '0 • Buy'
-                            : '$credits ${lang.tr("Credits", "ক্রেডিট")}',
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: AuroraHeader(
+        compact: true,
+        radius: Radii.xxl,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const AppBrandIcon(size: 30),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Rail Pro',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: low ? Colors.black87 : Colors.white,
+                          letterSpacing: -0.2,
+                          color: Colors.white,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    NavCreditPill(
+                      credits: credits,
+                      onTap: () => RechargeCreditDialog.show(context),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                const Spacer(),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        lang.tr('Live tracker', 'লাইভ ট্র্যাকার'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isMonitoring || isScheduled)
+                            LiveDot(color: tone, size: 7)
+                          else
+                            const SizedBox(width: 10),
+                          Text(
+                            status,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1209,24 +1224,23 @@ class _MonitorSection extends StatelessWidget {
         : lang.tr('Any class', 'যেকোনো ক্লাস');
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(Radii.xl),
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? [color.withValues(alpha: 0.2), const Color(0xFF111B22)]
-              : [color.withValues(alpha: 0.12), Colors.white],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.alphaBlend(
+              color.withValues(alpha: isDark ? 0.16 : 0.08),
+              AppColors.cardBg(isDark),
+            ),
+            AppColors.cardBg(isDark),
+          ],
+          stops: const [0, 0.55],
         ),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: isDark ? 0.14 : 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+        boxShadow: Shadows.card(isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -13,7 +13,7 @@ import '../services/ticket_download_service.dart';
 import '../services/trip_history_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/friendly_error.dart';
-import '../widgets/scenic_rail_header.dart';
+import '../design/components.dart';
 import '../services/booking_service.dart';
 import '../services/notification_service.dart';
 import 'reservation_screen.dart';
@@ -280,99 +280,81 @@ class _TripsScreenState extends State<TripsScreen> {
         return Scaffold(
           backgroundColor: AppColors.scaffoldBg(isDark),
           appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(66),
-            child: ScenicRailHeader(
-              compact: true,
-              sceneOpacity: 0.70,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.2),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.confirmation_number_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            preferredSize: const Size.fromHeight(128),
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light,
+              child: AuroraHeader(
+                compact: true,
+                radius: Radii.xxl,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              lang.tr('Trips & Tickets', 'ট্রিপস ও টিকেট'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 17.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.2,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black87,
-                                    blurRadius: 6,
-                                    offset: Offset(0, 1.2),
-                                  ),
-                                ],
-                              ),
+                            const IconBadge(
+                              icon: Icons.confirmation_number_rounded,
+                              color: AppColors.accent,
+                              size: 32,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              lang.tr(
-                                'Official railway purchases & booking history',
-                                'অফিসিয়াল টিকেট ও বুকিং ইতিহাস',
+                            const Spacer(),
+                            if (_activeTab == _MainTab.purchased)
+                              NavAction(
+                                tooltip: lang.tr(
+                                  'Refresh tickets',
+                                  'টিকেট রিফ্রেশ করুন',
+                                ),
+                                icon: Icons.refresh_rounded,
+                                onTap: _loadingPurchased
+                                    ? null
+                                    : _fetchPurchasedTickets,
+                              )
+                            else if (allTrips.isNotEmpty)
+                              NavAction(
+                                tooltip: lang.tr(
+                                  'Clear history',
+                                  'ইতিহাস মুছুন',
+                                ),
+                                icon: Icons.delete_sweep_outlined,
+                                onTap: () => _confirmClearHistory(
+                                  context,
+                                  history,
+                                  isDark,
+                                  lang,
+                                ),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.95),
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.1,
-                                shadows: const [
-                                  Shadow(
-                                    color: Colors.black87,
-                                    blurRadius: 4,
-                                    offset: Offset(0, 1),
-                                  ),
-                                ],
-                              ),
-                            ),
                           ],
                         ),
-                      ),
-                      if (_activeTab == _MainTab.purchased)
-                        IconButton(
-                          tooltip: lang.tr('Refresh tickets', 'টিকেট রিফ্রেশ করুন'),
-                          icon: const Icon(
-                            Icons.refresh_rounded,
+                        const Spacer(),
+                        Text(
+                          lang.tr('Trips & Tickets', 'ট্রিপস ও টিকেট'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
                             color: Colors.white,
-                            size: 22,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
                           ),
-                          onPressed: _loadingPurchased ? null : _fetchPurchasedTickets,
-                        )
-                      else if (allTrips.isNotEmpty)
-                        IconButton(
-                          tooltip: lang.tr('Clear history', 'ইতিহাস মুছুন'),
-                          icon: const Icon(
-                            Icons.delete_sweep_outlined,
-                            color: Colors.white70,
-                            size: 22,
-                          ),
-                          onPressed: () => _confirmClearHistory(context, history, isDark, lang),
                         ),
-                    ],
+                        Text(
+                          lang.tr(
+                            'Official railway purchases & booking history',
+                            'অফিসিয়াল টিকেট ও বুকিং ইতিহাস',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.72),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -382,14 +364,12 @@ class _TripsScreenState extends State<TripsScreen> {
             children: [
               // ── Top Navigation Tabs: Purchased Tickets vs Auto-Book History ──
               Container(
-                margin: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                margin: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                  ),
+                  color: AppColors.inputFill(isDark),
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  border: Border.all(color: AppColors.cardBorder(isDark)),
                 ),
                 child: Row(
                   children: [
@@ -459,21 +439,14 @@ class _TripsScreenState extends State<TripsScreen> {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        duration: Motion.of(context, Motion.base),
+        curve: Motion.curve,
+        padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: isActive
-              ? (isDark ? AppColors.primary : Colors.white)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
+          gradient: isActive ? RailGradients.brand : null,
+          borderRadius: BorderRadius.circular(Radii.sm),
           boxShadow: isActive
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
+              ? Shadows.glow(AppColors.primary, strength: isDark ? .35 : .22)
               : null,
         ),
         child: Row(
@@ -483,7 +456,7 @@ class _TripsScreenState extends State<TripsScreen> {
               icon,
               size: 15,
               color: isActive
-                  ? (isDark ? Colors.white : AppColors.primary)
+                  ? Colors.white
                   : (isDark ? Colors.white54 : Colors.black54),
             ),
             const SizedBox(width: 6),
@@ -493,7 +466,7 @@ class _TripsScreenState extends State<TripsScreen> {
                 fontSize: 12.5,
                 fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
                 color: isActive
-                    ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                    ? Colors.white
                     : (isDark ? Colors.white60 : Colors.black54),
               ),
             ),
@@ -503,7 +476,7 @@ class _TripsScreenState extends State<TripsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? (isDark ? Colors.white.withValues(alpha: 0.2) : AppColors.primary.withValues(alpha: 0.12))
+                      ? Colors.white.withValues(alpha: 0.22)
                       : (isDark ? Colors.white12 : Colors.black12),
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -513,7 +486,7 @@ class _TripsScreenState extends State<TripsScreen> {
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: isActive
-                        ? (isDark ? Colors.white : AppColors.primary)
+                        ? Colors.white
                         : (isDark ? Colors.white70 : Colors.black87),
                   ),
                 ),

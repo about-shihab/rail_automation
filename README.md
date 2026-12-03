@@ -58,6 +58,20 @@ Release builds require `android/key.properties` with `storeFile`, `storePassword
 | `scripts` | Version allocation, CI signing and public distribution bundling |
 | `test` | Booking, notification, browser, update and interface checks |
 
+## Design system — "Night Express"
+
+The interface is built on one shared design system in `lib/design/`:
+
+| File | Contents |
+| --- | --- |
+| `tokens.dart` | Palette (brand night + emerald → aqua signal, amber credits, rose alerts), spacing, radii, motion, gradients and shadows |
+| `aurora_header.dart` | Animated aurora/rail header used behind every top bar and hero (still under reduced motion and in tests) |
+| `components.dart` | Glass panels, icon badges, section headers, settings groups/tiles, adaptive switch, choice pills, live dot, empty states, adaptive confirm dialog and toasts |
+
+`lib/utils/app_theme.dart` maps these tokens to Material 3 light/dark themes and shared chrome (`GradientAppBar`, `AppCard`, `PrimaryButton`, header pills). The app adapts to each platform: Cupertino page transitions, alerts and switches with bouncing scroll on iOS; predictive-back transitions and Material controls on Android; system fonts on both. Native launch screens on Android (including the Android 12+ splash) and iOS use the same brand night background and app mark.
+
+Main screens: **Search** (aurora hero, boarding-pass planner with date strip, class pills and recent routes), **Tickets/Live tracker**, **Trips & Tickets** and **Profile** (wallet card and grouped settings), joined by a floating frosted navigation dock.
+
 ## Building the iOS IPA
 
 Use macOS with Xcode 26 or newer selected. `workmanager_apple` 0.9.11 references iOS 26 SDK types, so Xcode 16 cannot compile it even though the app's minimum iOS version remains 16.0. Both GitHub Actions iOS jobs explicitly select Xcode 26.3 and verify the SDK before building.

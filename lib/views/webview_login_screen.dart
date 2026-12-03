@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../design/aurora_header.dart';
 
 import 'app_shell.dart';
 
@@ -319,90 +321,92 @@ class _WebviewLoginScreenState extends State<WebviewLoginScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg(isDark),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                AppColors.appBarGradientStart,
-                AppColors.appBarGradientEnd,
-              ],
-            ),
-          ),
-        ),
-        elevation: 0,
-        leading: Container(
-          margin: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(Icons.train_rounded, color: Colors.white, size: 20),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              langService.t('app_name'),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              langService.t('app_subtitle'),
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.75),
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          // Language switcher
-          GestureDetector(
-            onTap: langService.toggleLanguage,
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                langService.isBangla ? 'EN' : 'বাং',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(148),
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: AuroraHeader(
+            radius: Radii.xxl,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 12, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const AppBrandIcon(size: 36),
+                        const Spacer(),
+                        NavPill(
+                          label: langService.isBangla ? 'EN' : 'বাং',
+                          icon: Icons.translate_rounded,
+                          onTap: langService.toggleLanguage,
+                        ),
+                        NavAction(
+                          icon: isDark
+                              ? Icons.light_mode_rounded
+                              : Icons.dark_mode_rounded,
+                          onTap: themeService.toggleTheme,
+                        ),
+                        NavAction(
+                          icon: Icons.refresh_rounded,
+                          tooltip: langService.tr('Reload', 'রিলোড'),
+                          onTap: () => _controller?.reload(),
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      langService.t('app_name'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.lock_rounded,
+                          size: 13,
+                          color: AppColors.accent,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            langService.t('app_subtitle'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.75),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-          IconButton(
-            icon: Icon(
-              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              color: Colors.white,
-            ),
-            onPressed: themeService.toggleTheme,
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
-            onPressed: () => _controller?.reload(),
-          ),
-        ],
+        ),
       ),
       body: Column(
         children: [
           if (widget.notice != null)
             Container(
               width: double.infinity,
-              color: const Color(0xFFFFF4E5),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4E5),
+                borderRadius: BorderRadius.circular(Radii.md),
+                border: Border.all(color: const Color(0xFFF5B83D)),
+              ),
               child: Row(
                 children: [
                   const Icon(

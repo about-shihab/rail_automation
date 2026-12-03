@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../design/aurora_header.dart';
 import 'app_shell.dart';
 import 'package:provider/provider.dart';
 
@@ -532,27 +534,21 @@ class TrainSelectionScreen extends StatelessWidget {
           // ── Header ──────────────────────────────────────────────────────
           SliverAppBar(
             pinned: true,
-            backgroundColor: AppColors.appBarGradientStart,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.appBarGradientStart,
-                      AppColors.appBarGradientEnd,
-                    ],
-                  ),
-                ),
-              ),
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            systemOverlayStyle: SystemUiOverlayStyle.light,
+            flexibleSpace: const AuroraHeader(
+              compact: true,
+              radius: Radii.xl,
             ),
-            leading: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-              onPressed: () => Navigator.pop(context),
+            leading: NavAction(
+              icon: Theme.of(context).platform == TargetPlatform.iOS
+                  ? Icons.arrow_back_ios_new_rounded
+                  : Icons.arrow_back_rounded,
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onTap: () => Navigator.pop(context),
             ),
+            leadingWidth: 56,
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

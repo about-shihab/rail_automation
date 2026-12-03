@@ -153,7 +153,8 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await capture('ad-date-en');
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    // Seat classes are inline pills in the planner card.
+    await tester.ensureVisible(find.text('SNIGDHA').last);
     await tester.pumpAndSettle();
     await capture('ad-class-en');
     await tester.tap(find.text('SNIGDHA').last);

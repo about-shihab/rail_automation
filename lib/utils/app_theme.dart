@@ -1,51 +1,61 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../widgets/scenic_rail_header.dart';
+import '../design/tokens.dart';
+import '../design/aurora_header.dart';
 
-// ─── Design Tokens ──────────────────────────────────────────────────────────
+export '../design/tokens.dart';
+
+// ─── Colour roles ───────────────────────────────────────────────────────────
+//
+// Semantic colour roles used by every screen. Values come from the
+// "Night Express" palette in `design/tokens.dart`.
 
 class AppColors {
-  // Brand palette
-  static const primary = Color(0xFF00C896);
-  static const primaryDark = Color(0xFF00A07A);
-  static const primaryGlow = Color(0x3300C896);
-  static const accent = Color(0xFF3DEFE9);
-  static const gold = Color(0xFFFBBF24);
+  // Brand
+  static const primary = RailPalette.emerald;
+  static const primaryDark = RailPalette.emeraldDeep;
+  static const primaryGlow = Color(0x3310B981);
+  static const accent = RailPalette.aqua;
+  static const gold = RailPalette.amber;
+  static const indigo = RailPalette.indigo;
 
-  // Dark mode surfaces
-  static const darkBg = Color(0xFF060D1A);
-  static const darkSurface = Color(0xFF0B1628);
-  static const darkCard = Color(0xFF0F1F35);
-  static const darkCardBorder = Color(0xFF1E3A55);
-  static const darkInput = Color(0xFF0A1728);
-  static const darkInputBorder = Color(0xFF1A3048);
+  // Dark surfaces
+  static const darkBg = RailPalette.ink;
+  static const darkSurface = RailPalette.night;
+  static const darkCard = RailPalette.nightCard;
+  static const darkCardBorder = RailPalette.nightLine;
+  static const darkInput = RailPalette.nightInput;
+  static const darkInputBorder = RailPalette.nightLine;
 
-  // Light mode surfaces
-  static const lightBg = Color(0xFFF0F5FF);
-  static const lightSurface = Color(0xFFFFFFFF);
-  static const lightCard = Color(0xFFFFFFFF);
-  static const lightCardBorder = Color(0xFFDDE8F5);
-  static const lightInput = Color(0xFFF5F9FF);
-  static const lightInputBorder = Color(0xFFCBDCF0);
+  // Light surfaces
+  static const lightBg = RailPalette.mist;
+  static const lightSurface = RailPalette.paper;
+  static const lightCard = RailPalette.paper;
+  static const lightCardBorder = RailPalette.line;
+  static const lightInput = RailPalette.cloud;
+  static const lightInputBorder = RailPalette.lineStrong;
 
   // Text
-  static const darkTextPrimary = Color(0xFFEDF2FF);
-  static const darkTextSecondary = Color(0xFF8AA4C0);
-  static const darkTextMuted = Color(0xFF91A5BC);
-  static const lightTextPrimary = Color(0xFF0A1628);
-  static const lightTextSecondary = Color(0xFF3A5270);
-  static const lightTextMuted = Color(0xFF53677F);
+  static const darkTextPrimary = RailPalette.textOnNight;
+  static const darkTextSecondary = RailPalette.textOnNightSoft;
+  static const darkTextMuted = RailPalette.textOnNightMuted;
+  static const lightTextPrimary = RailPalette.textOnDay;
+  static const lightTextSecondary = RailPalette.textOnDaySoft;
+  static const lightTextMuted = RailPalette.textOnDayMuted;
 
   // Status
-  static const success = Color(0xFF00C896);
-  static const warning = Color(0xFFFBBF24);
-  static const error = Color(0xFFFF4757);
-  static const info = Color(0xFF60A5FA);
+  static const success = RailPalette.emerald;
+  static const warning = RailPalette.amber;
+  static const error = RailPalette.rose;
+  static const info = RailPalette.sky;
 
-  // AppBar
-  static const appBarGradientStart = Color(0xFF003D2B);
-  static const appBarGradientEnd = Color(0xFF006649);
+  // Header gradient anchors (kept for screens that paint their own bars).
+  static const appBarGradientStart = Color(0xFF071A1F);
+  static const appBarGradientEnd = Color(0xFF0A1F33);
 
   // Helpers
   static Color scaffoldBg(bool isDark) => isDark ? darkBg : lightBg;
@@ -63,176 +73,326 @@ class AppColors {
   static Color inputBorder(bool isDark) =>
       isDark ? darkInputBorder : lightInputBorder;
 
-  // Legacy
-  static const appBarGreen = Color(0xFF006649);
+  /// Brand colour tuned for text/icons on the current surface.
+  static Color brandOn(bool isDark) => isDark ? primary : primaryDark;
+
+  // Legacy alias
+  static const appBarGreen = appBarGradientEnd;
 }
 
-// ─── Theme Data ─────────────────────────────────────────────────────────────
+// ─── Theme data ─────────────────────────────────────────────────────────────
 
 class AppThemes {
-  static ThemeData get darkTheme => ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.dark,
-    colorScheme: const ColorScheme.dark(
-      primary: AppColors.primary,
-      secondary: AppColors.accent,
-      surface: AppColors.darkSurface,
-      error: AppColors.error,
-      onPrimary: Colors.black,
-      onSecondary: Colors.black,
-      onSurface: AppColors.darkTextPrimary,
-    ),
-    scaffoldBackgroundColor: AppColors.darkBg,
-    navigationBarTheme: NavigationBarThemeData(
-      height: 68,
-      backgroundColor: AppColors.darkSurface,
-      indicatorColor: AppColors.primary.withValues(alpha: 0.18),
-      labelTextStyle: WidgetStateProperty.all(
-        const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-      ),
-    ),
-    fontFamily: 'Roboto',
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.darkSurface,
-      elevation: 0,
-      centerTitle: false,
-      iconTheme: IconThemeData(color: AppColors.darkTextPrimary),
-      titleTextStyle: TextStyle(
-        color: AppColors.darkTextPrimary,
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.black,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        side: const BorderSide(color: AppColors.primary),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: AppColors.darkInput,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.darkInputBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.darkInputBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary, width: 2),
-      ),
-      labelStyle: const TextStyle(color: AppColors.darkTextSecondary),
-    ),
-    cardTheme: CardThemeData(
-      color: AppColors.darkCard,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.darkCardBorder),
-      ),
-    ),
-  );
+  static ThemeData get darkTheme => _build(Brightness.dark);
+  static ThemeData get lightTheme => _build(Brightness.light);
 
-  static ThemeData get lightTheme => ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.light,
-    colorScheme: const ColorScheme.light(
-      primary: AppColors.primaryDark,
-      secondary: AppColors.accent,
-      surface: AppColors.lightSurface,
-      error: AppColors.error,
+  static ThemeData _build(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final brand = AppColors.brandOn(isDark);
+    final scheme = ColorScheme(
+      brightness: brightness,
+      primary: brand,
       onPrimary: Colors.white,
-      onSurface: AppColors.lightTextPrimary,
-    ),
-    scaffoldBackgroundColor: AppColors.lightBg,
-    navigationBarTheme: NavigationBarThemeData(
-      height: 68,
-      backgroundColor: AppColors.lightSurface,
-      indicatorColor: AppColors.primary.withValues(alpha: 0.18),
-      labelTextStyle: WidgetStateProperty.all(
-        const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      primaryContainer: brand.withValues(alpha: isDark ? 0.22 : 0.12),
+      onPrimaryContainer: isDark ? AppColors.primary : AppColors.primaryDark,
+      secondary: isDark ? AppColors.accent : const Color(0xFF0E7490),
+      onSecondary: isDark ? Colors.black : Colors.white,
+      tertiary: AppColors.indigo,
+      onTertiary: Colors.white,
+      error: AppColors.error,
+      onError: Colors.white,
+      surface: AppColors.surface(isDark),
+      onSurface: AppColors.textPrimary(isDark),
+      onSurfaceVariant: AppColors.textSecondary(isDark),
+      surfaceContainerLowest: AppColors.scaffoldBg(isDark),
+      surfaceContainerLow: isDark ? RailPalette.night : RailPalette.cloud,
+      surfaceContainer: AppColors.cardBg(isDark),
+      surfaceContainerHigh: isDark ? RailPalette.nightRaised : RailPalette.mist,
+      surfaceContainerHighest: isDark
+          ? const Color(0xFF1C2A46)
+          : const Color(0xFFE9EEF6),
+      outline: AppColors.cardBorder(isDark),
+      outlineVariant: AppColors.cardBorder(isDark).withValues(alpha: 0.6),
+      shadow: Colors.black,
+      inverseSurface: isDark ? RailPalette.paper : RailPalette.night,
+      onInverseSurface: isDark
+          ? RailPalette.textOnDay
+          : RailPalette.textOnNight,
+      surfaceTint: Colors.transparent,
+    );
+
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+    );
+    final text = base.textTheme.apply(
+      bodyColor: AppColors.textPrimary(isDark),
+      displayColor: AppColors.textPrimary(isDark),
+    );
+    final radius12 = BorderRadius.circular(Radii.sm);
+    final radius16 = BorderRadius.circular(Radii.md);
+
+    OutlineInputBorder outline(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: radius16,
+      borderSide: BorderSide(color: c, width: w),
+    );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: AppColors.scaffoldBg(isDark),
+      canvasColor: AppColors.surface(isDark),
+      splashFactory: InkSparkle.splashFactory,
+      visualDensity: VisualDensity.standard,
+      // Native-feeling navigation on each platform.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
       ),
-    ),
-    fontFamily: 'Roboto',
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.lightSurface,
-      elevation: 0,
-      centerTitle: false,
-      iconTheme: IconThemeData(color: AppColors.lightTextPrimary),
-      titleTextStyle: TextStyle(
-        color: AppColors.lightTextPrimary,
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
+      cupertinoOverrideTheme: CupertinoThemeData(
+        brightness: brightness,
+        primaryColor: brand,
       ),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: Colors.white,
+      textTheme: text.copyWith(
+        headlineMedium: text.headlineMedium?.copyWith(
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6,
+        ),
+        headlineSmall: text.headlineSmall?.copyWith(
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
+        titleLarge: text.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+        titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        labelLarge: text.labelLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.1,
+        ),
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.scaffoldBg(isDark),
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: AppColors.textPrimary(isDark),
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        systemOverlayStyle: isDark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        iconTheme: IconThemeData(color: AppColors.textPrimary(isDark)),
+        titleTextStyle: TextStyle(
+          color: AppColors.textPrimary(isDark),
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
       ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primaryDark,
-        side: const BorderSide(color: AppColors.primaryDark),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        backgroundColor: AppColors.surface(isDark),
+        indicatorColor: AppColors.primary.withValues(alpha: 0.18),
+        labelTextStyle: WidgetStateProperty.all(
+          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
       ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: AppColors.lightInput,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.lightInputBorder),
+      cardTheme: CardThemeData(
+        color: AppColors.cardBg(isDark),
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.lg),
+          side: BorderSide(color: AppColors.cardBorder(isDark)),
+        ),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.lightInputBorder),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: brand,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: radius16),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        ),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primaryDark, width: 2),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: brand,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: radius16),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        ),
       ),
-      labelStyle: const TextStyle(color: AppColors.lightTextSecondary),
-    ),
-    cardTheme: CardThemeData(
-      color: AppColors.lightCard,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.lightCardBorder),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: brand,
+          minimumSize: const Size(64, 48),
+          side: BorderSide(color: brand.withValues(alpha: 0.6)),
+          shape: RoundedRectangleBorder(borderRadius: radius16),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        ),
       ),
-    ),
-  );
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: brand,
+          shape: RoundedRectangleBorder(borderRadius: radius12),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: radius12),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.inputFill(isDark),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        border: outline(AppColors.inputBorder(isDark)),
+        enabledBorder: outline(AppColors.inputBorder(isDark)),
+        focusedBorder: outline(brand, 1.6),
+        errorBorder: outline(AppColors.error),
+        focusedErrorBorder: outline(AppColors.error, 1.6),
+        labelStyle: TextStyle(color: AppColors.textSecondary(isDark)),
+        hintStyle: TextStyle(color: AppColors.textMuted(isDark)),
+        prefixIconColor: brand,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.cardBg(isDark),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.xl),
+        ),
+        titleTextStyle: TextStyle(
+          color: AppColors.textPrimary(isDark),
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.3,
+        ),
+        contentTextStyle: TextStyle(
+          color: AppColors.textSecondary(isDark),
+          fontSize: 14.5,
+          height: 1.45,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: AppColors.cardBg(isDark),
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: AppColors.cardBg(isDark),
+        showDragHandle: false,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xxl)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isDark ? RailPalette.nightRaised : RailPalette.night,
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+          fontSize: 13.5,
+        ),
+        actionTextColor: AppColors.accent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: radius16),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: brand,
+        textColor: AppColors.textPrimary(isDark),
+        shape: RoundedRectangleBorder(borderRadius: radius16),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      ),
+      dividerTheme: DividerThemeData(
+        color: AppColors.cardBorder(isDark),
+        thickness: 1,
+        space: 1,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? Colors.white
+              : (isDark ? RailPalette.textOnNightMuted : Colors.white),
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? brand
+              : (isDark ? RailPalette.nightLine : RailPalette.lineStrong),
+        ),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.inputFill(isDark),
+        selectedColor: brand.withValues(alpha: 0.16),
+        side: BorderSide(color: AppColors.cardBorder(isDark)),
+        shape: const StadiumBorder(),
+        labelStyle: TextStyle(
+          color: AppColors.textPrimary(isDark),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: brand,
+        linearTrackColor: brand.withValues(alpha: 0.15),
+        circularTrackColor: Colors.transparent,
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: brand,
+        unselectedLabelColor: AppColors.textMuted(isDark),
+        indicatorColor: brand,
+        dividerColor: Colors.transparent,
+        labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: isDark ? RailPalette.nightRaised : RailPalette.night,
+          borderRadius: radius12,
+        ),
+        textStyle: const TextStyle(color: Colors.white, fontSize: 12),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: AppColors.cardBg(isDark),
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: isDark
+            ? RailPalette.nightRaised
+            : AppColors.primaryDark,
+        headerForegroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.xl),
+        ),
+        todayBorder: BorderSide(color: brand),
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        iconColor: brand,
+        collapsedIconColor: AppColors.textMuted(isDark),
+        shape: const RoundedRectangleBorder(side: BorderSide.none),
+        collapsedShape: const RoundedRectangleBorder(side: BorderSide.none),
+      ),
+    );
+  }
 }
 
-// ─── Reusable Widgets ────────────────────────────────────────────────────────
+// ─── Reusable widgets ───────────────────────────────────────────────────────
 
-/// Gradient primary button
-class PrimaryButton extends StatelessWidget {
+/// Full-width call-to-action with the brand signal gradient.
+class PrimaryButton extends StatefulWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool loading;
   final double height;
+  final Gradient? gradient;
 
   const PrimaryButton({
     super.key,
@@ -240,82 +400,115 @@ class PrimaryButton extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.loading = false,
-    this.height = 52,
+    this.height = 54,
+    this.gradient,
   });
+
+  @override
+  State<PrimaryButton> createState() => _PrimaryButtonState();
+}
+
+class _PrimaryButtonState extends State<PrimaryButton> {
+  bool _down = false;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return SizedBox(
-      width: double.infinity,
-      height: height,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: onPressed == null || loading
-                ? [Colors.grey.shade600, Colors.grey.shade700]
-                : [AppColors.primary, AppColors.primaryDark],
+    final enabled = widget.onPressed != null && !widget.loading;
+    final gradient = widget.gradient ?? RailGradients.brand;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      child: AnimatedScale(
+        scale: _down && enabled ? 0.97 : 1,
+        duration: Motion.of(context, Motion.fast),
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.base),
+          width: double.infinity,
+          height: widget.height,
+          decoration: BoxDecoration(
+            gradient: enabled ? gradient : null,
+            color: enabled
+                ? null
+                : (isDark ? RailPalette.nightRaised : RailPalette.lineStrong),
+            borderRadius: BorderRadius.circular(Radii.md),
+            boxShadow: enabled
+                ? Shadows.glow(
+                    gradient.colors.first,
+                    strength: isDark ? .4 : .3,
+                  )
+                : null,
           ),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: onPressed != null && !loading
-              ? [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(
-                      alpha: isDark ? 0.35 : 0.25,
-                    ),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : null,
-        ),
-        child: ElevatedButton(
-          onPressed: loading ? null : onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Radii.md),
+              onTap: enabled
+                  ? () {
+                      HapticFeedback.lightImpact();
+                      widget.onPressed!();
+                    }
+                  : null,
+              onHighlightChanged: (v) => setState(() => _down = v),
+              child: Center(
+                child: widget.loading
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (widget.icon != null) ...[
+                            Icon(
+                              widget.icon,
+                              size: 20,
+                              color: enabled
+                                  ? Colors.white
+                                  : AppColors.textMuted(isDark),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: enabled
+                                    ? Colors.white
+                                    : AppColors.textMuted(isDark),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15.5,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           ),
-          child: loading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 18, color: Colors.black87),
-                      const SizedBox(width: 8),
-                    ],
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        color: Colors.black87,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ],
-                ),
         ),
       ),
     );
   }
 }
 
-/// Standard card container
+/// Standard surface card: soft elevation in light mode, hairline in dark.
 class AppCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final Color? borderColor;
   final VoidCallback? onTap;
+  final Gradient? gradient;
+  final double radius;
 
   const AppCard({
     super.key,
@@ -323,37 +516,45 @@ class AppCard extends StatelessWidget {
     this.padding,
     this.borderColor,
     this.onTap,
+    this.gradient,
+    this.radius = Radii.lg,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final radius = BorderRadius.circular(18);
-    final border = BorderSide(
-      color: borderColor ?? AppColors.cardBorder(isDark),
-    );
-    return Container(
+    final r = BorderRadius.circular(radius);
+    return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+        borderRadius: r,
+        boxShadow: Shadows.card(isDark),
       ),
       child: Material(
-        color: AppColors.cardBg(isDark),
-        shape: RoundedRectangleBorder(borderRadius: radius, side: border),
+        color: gradient == null ? AppColors.cardBg(isDark) : null,
+        type: gradient == null
+            ? MaterialType.canvas
+            : MaterialType.transparency,
+        shape: RoundedRectangleBorder(
+          borderRadius: r,
+          side: BorderSide(
+            color:
+                borderColor ??
+                (isDark
+                    ? AppColors.darkCardBorder.withValues(alpha: 0.8)
+                    : AppColors.lightCardBorder.withValues(alpha: 0.7)),
+          ),
+        ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: padding ?? const EdgeInsets.all(16),
-            child: child,
+        child: Ink(
+          decoration: gradient == null
+              ? null
+              : BoxDecoration(gradient: gradient, borderRadius: r),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: padding ?? const EdgeInsets.all(Space.lg),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -361,7 +562,7 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// Status badge chip
+/// Small tinted status pill.
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -379,9 +580,9 @@ class StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -394,8 +595,9 @@ class StatusBadge extends StatelessWidget {
             label,
             style: TextStyle(
               color: color,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
               fontSize: 11,
+              letterSpacing: 0.2,
             ),
           ),
         ],
@@ -404,107 +606,27 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-// ─── App bar ────────────────────────────────────────────────────────────────
+// ─── Top bars ───────────────────────────────────────────────────────────────
 
-/// Header backdrop shared by every top bar: deep green gradient, fine
-/// concentric rings, a soft top sheen and a glowing hairline along the base.
-/// Use as `flexibleSpace` in any AppBar / SliverAppBar.
+/// Header backdrop shared by every top bar: the night-sky gradient with
+/// aurora glows and a signal hairline. Use as `flexibleSpace`.
 class NavBackdrop extends StatelessWidget {
   final double radius;
   final bool animated;
-  const NavBackdrop({super.key, this.radius = 22, this.animated = true});
+  const NavBackdrop({super.key, this.radius = 26, this.animated = true});
 
   @override
   Widget build(BuildContext context) {
-    if (animated) {
-      return ScenicRailHeader(
-        radius: radius,
-        compact: true,
-        sceneOpacity: 0.85,
-      );
-    }
-    final r = BorderRadius.vertical(bottom: Radius.circular(radius));
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: r,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.appBarGradientStart,
-            AppColors.appBarGradientEnd,
-            Color(0xFF00876A),
-          ],
-          stops: [0.0, 0.62, 1.0],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.appBarGradientStart.withValues(alpha: 0.32),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: r,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned(right: -56, top: -84, child: _ring(230, 0.07)),
-            Positioned(right: 4, top: -40, child: _ring(120, 0.06)),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.09),
-                      Colors.white.withValues(alpha: 0),
-                    ],
-                    stops: const [0, 0.6],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                height: 1.5,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.accent.withValues(alpha: 0),
-                      AppColors.accent.withValues(alpha: 0.55),
-                      AppColors.primary.withValues(alpha: 0.55),
-                      AppColors.primary.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return AuroraHeader(
+      radius: radius,
+      compact: true,
+      sceneOpacity: animated ? 1 : 0.6,
+      interactive: false,
     );
   }
-
-  static Widget _ring(double size, double alpha) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      border: Border.all(
-        color: Colors.white.withValues(alpha: alpha),
-        width: 1.2,
-      ),
-    ),
-  );
 }
 
-/// Frosted square icon button for app bars (optionally with a status dot).
+/// Frosted square icon button for headers (optionally with a status dot).
 class NavAction extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
@@ -523,19 +645,18 @@ class NavAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-    );
-    Widget btn = Material(
-      color: Colors.white.withValues(alpha: 0.12),
-      shape: shape,
+    Widget btn = _Frost(
+      radius: 14,
       child: InkWell(
-        customBorder: shape,
-        onTap: onTap,
+        onTap: onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              },
         child: SizedBox(
-          width: 38,
-          height: 38,
+          width: 40,
+          height: 40,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -550,10 +671,7 @@ class NavAction extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.gold,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.appBarGradientEnd,
-                        width: 1.5,
-                      ),
+                      boxShadow: Shadows.glow(AppColors.gold, strength: .8),
                     ),
                   ),
                 ),
@@ -572,8 +690,7 @@ class NavAction extends StatelessWidget {
   }
 }
 
-/// Frosted pill for app bars: credits, language, "Guide"…
-/// Pass [tint] to colour it (gold for credits, amber for warnings).
+/// Frosted pill for headers: credits, language, guide…
 class NavPill extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -592,24 +709,13 @@ class NavPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = tint;
-    final shape = StadiumBorder(
-      side: BorderSide(
-        color: t != null
-            ? t.withValues(alpha: 0.55)
-            : Colors.white.withValues(alpha: 0.18),
-      ),
-    );
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: Material(
-          color: t != null
-              ? t.withValues(alpha: 0.20)
-              : Colors.white.withValues(alpha: 0.12),
-          shape: shape,
+        child: _Frost(
+          radius: Radii.pill,
+          tint: tint,
           child: InkWell(
-            customBorder: shape,
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -624,7 +730,7 @@ class NavPill extends StatelessWidget {
                     label,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       fontSize: 12.5,
                       letterSpacing: 0.2,
                     ),
@@ -639,7 +745,7 @@ class NavPill extends StatelessWidget {
   }
 }
 
-/// Credits pill used in every app bar. Turns amber with a "Buy" hint at zero.
+/// Credits pill used in headers. Turns amber with a "Buy" hint at zero.
 class NavCreditPill extends StatelessWidget {
   final int credits;
   final VoidCallback? onTap;
@@ -659,19 +765,63 @@ class NavCreditPill extends StatelessWidget {
   }
 }
 
-/// Rounded app-mark tile for the leading slot of an app bar.
+/// Frosted-glass container used by header controls.
+class _Frost extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final Color? tint;
+  const _Frost({required this.child, required this.radius, this.tint});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tint;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: BorderSide(
+        color: t != null
+            ? t.withValues(alpha: 0.55)
+            : Colors.white.withValues(alpha: 0.16),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Material(
+          color: t != null
+              ? t.withValues(alpha: 0.18)
+              : Colors.white.withValues(alpha: 0.10),
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// The app mark.
 class AppBrandIcon extends StatelessWidget {
   final double size;
   const AppBrandIcon({super.key, this.size = 40});
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(size * .26),
-    child: Image.asset(
-      'assets/icons/app_icon.jpg',
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
-      excludeFromSemantics: true,
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(size * .3),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+      boxShadow: Shadows.glow(AppColors.primary, strength: .35),
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(size * .3),
+      child: Image.asset(
+        'assets/icons/app_icon.jpg',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        excludeFromSemantics: true,
+      ),
     ),
   );
 }
@@ -686,32 +836,16 @@ class NavLogo extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(left: 12),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(alpha: 0.26),
-                Colors.white.withValues(alpha: 0.08),
-              ],
-            ),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
-          ),
-          child: AppBrandIcon(size: size),
-        ),
+        child: AppBrandIcon(size: size),
       ),
     );
   }
 }
 
-/// Top bar used across the app: one consistent look for every screen.
+/// Top bar used across secondary screens: one consistent look everywhere.
 ///
-/// * [icon] shows a logo tile in the leading slot (tab screens).
-/// * With no [leading] or [icon], a glass back button appears when the
+/// * [icon] shows the app mark in the leading slot (tab screens).
+/// * With no [leading] or [icon], a frosted back button appears when the
 ///   screen can be popped.
 /// * [subtitleWidget] replaces [subtitle] for richer status lines.
 class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -734,7 +868,7 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.bottom,
   });
 
-  static const double _toolbar = 64;
+  static const double _toolbar = 66;
 
   @override
   Size get preferredSize =>
@@ -743,12 +877,16 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
+    final isIOS = Theme.of(context).platform == TargetPlatform.iOS;
     Widget? lead = leading;
     if (lead == null && icon != null && !canPop) {
       lead = NavLogo(icon: icon!);
     } else if (lead == null && canPop) {
       lead = NavAction(
-        icon: Icons.arrow_back_ios_new_rounded,
+        icon: isIOS
+            ? Icons.arrow_back_ios_new_rounded
+            : Icons.arrow_back_rounded,
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
         onTap: () => Navigator.maybePop(context),
       );
     }
@@ -767,8 +905,8 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: false,
       flexibleSpace: const NavBackdrop(),
       leading: lead,
-      leadingWidth: lead == null ? 0 : 54,
-      titleSpacing: lead == null ? 18 : 8,
+      leadingWidth: lead == null ? 0 : 56,
+      titleSpacing: lead == null ? 20 : 8,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -779,9 +917,9 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 18,
+              fontSize: 19,
               fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
+              letterSpacing: -0.4,
             ),
           ),
           if (subtitleWidget != null)
@@ -797,8 +935,8 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.78),
-                  fontSize: 11.5,
+                  color: Colors.white.withValues(alpha: 0.75),
+                  fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
               ),

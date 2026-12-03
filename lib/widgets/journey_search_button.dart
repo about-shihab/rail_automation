@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../design/tokens.dart';
+
+/// Hero call-to-action for the journey planner: a glowing signal-gradient
+/// bar with an icon well, label and an arrow that nudges forward on press.
 class JourneySearchButton extends StatefulWidget {
   final String label;
   final IconData icon;
   final bool loading;
   final VoidCallback? onPressed;
+
   const JourneySearchButton({
     super.key,
     required this.label,
@@ -12,6 +18,7 @@ class JourneySearchButton extends StatefulWidget {
     this.loading = false,
     this.onPressed,
   });
+
   @override
   State<JourneySearchButton> createState() => _JourneySearchButtonState();
 }
@@ -22,90 +29,90 @@ class _JourneySearchButtonState extends State<JourneySearchButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.loading;
-    return Listener(
-      onPointerDown: enabled ? (_) => setState(() => _pressed = true) : null,
-      onPointerUp: (_) => setState(() => _pressed = false),
-      onPointerCancel: (_) => setState(() => _pressed = false),
+    final fast = Motion.of(context, Motion.fast);
+    final r = BorderRadius.circular(Radii.lg);
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
       child: AnimatedScale(
-        scale: _pressed && enabled ? .98 : 1,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 140),
-        child: Container(
-          width: double.infinity,
+        scale: _pressed && enabled ? .975 : 1,
+        duration: fast,
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.base),
           constraints: const BoxConstraints(minHeight: 60),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: enabled
-                  ? const [
-                      Color(0xFF00AF87),
-                      Color(0xFF00765F),
-                      Color(0xFF005747),
-                    ]
-                  : const [Color(0xFF66847D), Color(0xFF526D67)],
-            ),
-            border: Border.all(color: Colors.white.withValues(alpha: .24)),
+            borderRadius: r,
+            gradient: enabled
+                ? RailGradients.brand
+                : const LinearGradient(
+                    colors: [Color(0xFF5F6F86), Color(0xFF4A586C)],
+                  ),
             boxShadow: enabled
-                ? [
-                    BoxShadow(
-                      color: const Color(0xFF008C6C).withValues(alpha: .24),
-                      blurRadius: 18,
-                      offset: const Offset(0, 7),
-                    ),
-                  ]
+                ? Shadows.glow(RailPalette.emerald, strength: .38)
                 : null,
           ),
-          child: ElevatedButton(
-            onPressed: enabled ? widget.onPressed : null,
-            style: ElevatedButton.styleFrom(
-              textStyle: const TextStyle(fontFamily: 'Roboto'),
-              backgroundColor: Colors.transparent,
-              disabledBackgroundColor: Colors.transparent,
-              foregroundColor: Colors.white,
-              disabledForegroundColor: Colors.white70,
-              shadowColor: Colors.transparent,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: widget.loading
-                      ? const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Icon(widget.icon, size: 21),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: r,
+              onHighlightChanged: (v) => setState(() => _pressed = v),
+              onTap: enabled
+                  ? () {
+                      HapticFeedback.mediumImpact();
+                      widget.onPressed!();
+                    }
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    widget.label,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: .1,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .18),
+                        borderRadius: BorderRadius.circular(Radii.sm),
+                      ),
+                      child: widget.loading
+                          ? const Padding(
+                              padding: EdgeInsets.all(9),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(widget.icon, size: 21, color: Colors.white),
                     ),
-                  ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        widget.label,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: .1,
+                        ),
+                      ),
+                    ),
+                    AnimatedSlide(
+                      offset: Offset(_pressed && enabled ? 0.15 : 0, 0),
+                      duration: fast,
+                      child: const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 22,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_rounded, size: 22),
-              ],
+              ),
             ),
           ),
         ),
