@@ -117,7 +117,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(WebviewLoginScreen), findsNothing);
     expect(find.byType(AppShell), findsOneWidget);
-    expect(AppShell.tab.value, AppShell.tabSearch);
+    expect(AppShell.tab.value, AppShell.tabHome);
     expect((await AuthSession.load())?.token, 'fresh-login-token');
     expect(await SecureStore.read('rail_login_attempt_at'), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

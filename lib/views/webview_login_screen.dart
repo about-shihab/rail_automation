@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../design/aurora_header.dart';
 
 import 'app_shell.dart';
@@ -306,8 +307,7 @@ class _WebviewLoginScreenState extends State<WebviewLoginScreen> {
     Navigator.of(context).pushAndRemoveUntil(
       PageRouteBuilder<void>(
         transitionDuration: Duration.zero,
-        pageBuilder: (_, _, _) =>
-            const AppShell(initialTab: AppShell.tabSearch),
+        pageBuilder: (_, _, _) => const AppShell(initialTab: AppShell.tabHome),
       ),
       (_) => false,
     );

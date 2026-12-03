@@ -9,6 +9,7 @@ import '../services/monitor_service.dart';
 import '../utils/app_theme.dart';
 import '../widgets/app_update_dialog.dart';
 import '../widgets/train_navigation_bar.dart';
+import 'home_screen.dart';
 import 'monitor_dashboard_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
@@ -16,17 +17,19 @@ import 'trips_screen.dart';
 
 export 'profile_screen.dart' show ProfileTab;
 
-/// Root of the signed-in app: four tabs (Plan · Live · Trips · Profile) held
-/// in an [IndexedStack] above a floating frosted dock.
+/// Root of the signed-in app: five "stations" (Home · Plan · Live · Trips ·
+/// Profile) held in an [IndexedStack]. The bottom navigation is a train at a
+/// platform; each section slides in like an arriving carriage.
 class AppShell extends StatefulWidget {
   final int initialTab;
   const AppShell({super.key, this.initialTab = 0});
 
-  static const tabSearch = 0,
-      tabMonitor = 1,
-      tabAlerts = 2,
-      tabTrips = 2,
-      tabMore = 3;
+  static const tabHome = 0,
+      tabSearch = 1,
+      tabMonitor = 2,
+      tabAlerts = 3,
+      tabTrips = 3,
+      tabMore = 4;
   static final ValueNotifier<int> tab = ValueNotifier<int>(0);
   static bool _alive = false;
 
@@ -52,12 +55,32 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _arrive = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+    value: 1,
+  );
+  int _shown = 0;
+  double _from = 1;
+
+  void _onTab() {
+    final next = AppShell.tab.value;
+    if (next == _shown) return;
+    _from = next > _shown ? 1 : -1;
+    _shown = next;
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) return;
+    _arrive.forward(from: 0);
+  }
+
   @override
   void initState() {
     super.initState();
     AppShell._alive = true;
     AppShell.tab.value = widget.initialTab;
+    _shown = widget.initialTab;
+    AppShell.tab.addListener(_onTab);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdates());
   }
 
@@ -80,6 +103,8 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     AppShell._alive = false;
+    AppShell.tab.removeListener(_onTab);
+    _arrive.dispose();
     super.dispose();
   }
 
@@ -90,7 +115,6 @@ class _AppShellState extends State<AppShell> {
     return ValueListenableBuilder<int>(
       valueListenable: AppShell.tab,
       builder: (context, index, _) => Scaffold(
-        extendBody: true,
         body: Column(
           children: [
             if (monitor.needsTurnstile)
@@ -105,14 +129,28 @@ class _AppShellState extends State<AppShell> {
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: monitor.needsTurnstile,
-                child: IndexedStack(
-                  index: index,
-                  children: const [
-                    SearchScreen(),
-                    MonitorDashboardScreen(),
-                    TripsScreen(),
-                    ProfileTab(),
-                  ],
+                child: AnimatedBuilder(
+                  animation: _arrive,
+                  builder: (context, child) {
+                    final t = Curves.easeOutCubic.transform(_arrive.value);
+                    return Opacity(
+                      opacity: 0.35 + 0.65 * t,
+                      child: FractionalTranslation(
+                        translation: Offset(_from * 0.08 * (1 - t), 0),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: IndexedStack(
+                    index: index,
+                    children: const [
+                      HomeScreen(),
+                      SearchScreen(),
+                      MonitorDashboardScreen(),
+                      TripsScreen(),
+                      ProfileTab(),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -123,14 +161,18 @@ class _AppShellState extends State<AppShell> {
           onDestinationSelected: (i) => AppShell.tab.value = i,
           destinations: [
             TrainDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: lang.tr('Home', 'হোম'),
+            ),
+            TrainDestination(
               icon: const Icon(Icons.explore_outlined),
               selectedIcon: const Icon(Icons.explore_rounded),
-              label: lang.tr('Search', 'অনুসন্ধান'),
+              label: lang.tr('Search', 'খুঁজুন'),
             ),
             TrainDestination(
               icon: const Icon(Icons.radar_rounded),
-              selectedIcon: const Icon(Icons.radar_rounded),
-              label: lang.tr('Tickets', 'টিকেট'),
+              label: lang.tr('Live', 'লাইভ'),
               showBadge: monitor.isMonitoring,
               badgeColor: AppColors.primary,
             ),

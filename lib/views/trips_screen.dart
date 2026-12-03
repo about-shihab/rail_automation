@@ -1,4 +1,5 @@
 import '../services/login_flow.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -14,12 +15,14 @@ import '../services/trip_history_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/friendly_error.dart';
 import '../design/components.dart';
+import '../design/train_art.dart';
 import '../services/booking_service.dart';
 import '../services/notification_service.dart';
 import 'reservation_screen.dart';
 import 'webview_login_screen.dart';
 
 enum _TripFilter { all, successful, failed }
+
 enum _MainTab { purchased, autoBook }
 
 class TripsScreen extends StatefulWidget {
@@ -72,24 +75,39 @@ class _TripsScreenState extends State<TripsScreen> {
       final pending = await BookingService.pending();
       if (pending != null && pending['status'] == 'readyForPayment') {
         final tripId = int.tryParse('${pending['seatClass']?['trip_id']}');
-        final trainName = pending['train']?['trip_number']?.toString() ??
-            pending['train']?['train_name']?.toString() ?? '';
+        final trainName =
+            pending['train']?['trip_number']?.toString() ??
+            pending['train']?['train_name']?.toString() ??
+            '';
         final doj = pending['date']?.toString() ?? '';
 
-        final confirmed = tickets.where((t) => t.isConfirmed && !t.isRefunded && t.pnr.isNotEmpty).firstWhere(
-          (t) =>
-              (tripId != null && t.tripId == tripId) ||
-              (trainName.isNotEmpty &&
-                  t.trainName.toLowerCase().contains(trainName.toLowerCase())) ||
-              (doj.isNotEmpty && t.journeyDate.contains(doj)),
-          orElse: () => tickets.firstWhere(
-            (t) => t.isConfirmed && !t.isRefunded && t.pnr.isNotEmpty && tripId != null && t.tripId == tripId,
-            orElse: () => tickets.first,
-          ),
-        );
+        final confirmed = tickets
+            .where((t) => t.isConfirmed && !t.isRefunded && t.pnr.isNotEmpty)
+            .firstWhere(
+              (t) =>
+                  (tripId != null && t.tripId == tripId) ||
+                  (trainName.isNotEmpty &&
+                      t.trainName.toLowerCase().contains(
+                        trainName.toLowerCase(),
+                      )) ||
+                  (doj.isNotEmpty && t.journeyDate.contains(doj)),
+              orElse: () => tickets.firstWhere(
+                (t) =>
+                    t.isConfirmed &&
+                    !t.isRefunded &&
+                    t.pnr.isNotEmpty &&
+                    tripId != null &&
+                    t.tripId == tripId,
+                orElse: () => tickets.first,
+              ),
+            );
 
-        if (confirmed.isConfirmed && !confirmed.isRefunded && confirmed.pnr.isNotEmpty) {
-          final done = await BookingService.completeSuccessfulBooking(reservation: pending);
+        if (confirmed.isConfirmed &&
+            !confirmed.isRefunded &&
+            confirmed.pnr.isNotEmpty) {
+          final done = await BookingService.completeSuccessfulBooking(
+            reservation: pending,
+          );
           if (done) {
             await NotificationService().showPurchaseSuccessAlert(
               trainName: trainName.isNotEmpty ? trainName : confirmed.trainName,
@@ -117,7 +135,9 @@ class _TripsScreenState extends State<TripsScreen> {
             });
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const WebviewLoginScreen(clearSession: true)),
+              MaterialPageRoute(
+                builder: (_) => const WebviewLoginScreen(clearSession: true),
+              ),
             ).then((_) => _fetchPurchasedTickets());
           }
           return;
@@ -254,14 +274,18 @@ class _TripsScreenState extends State<TripsScreen> {
       builder: (context, _) {
         final allTrips = history.trips;
         final successfulTrips = allTrips
-            .where((t) =>
-                t.status == TripBookingStatus.successful ||
-                t.status == TripBookingStatus.awaitingOtp)
+            .where(
+              (t) =>
+                  t.status == TripBookingStatus.successful ||
+                  t.status == TripBookingStatus.awaitingOtp,
+            )
             .toList();
         final failedTrips = allTrips
-            .where((t) =>
-                t.status == TripBookingStatus.failed ||
-                t.status == TripBookingStatus.expired)
+            .where(
+              (t) =>
+                  t.status == TripBookingStatus.failed ||
+                  t.status == TripBookingStatus.expired,
+            )
             .toList();
 
         List<TripRecord> filteredAutoBook;
@@ -280,16 +304,18 @@ class _TripsScreenState extends State<TripsScreen> {
         return Scaffold(
           backgroundColor: AppColors.scaffoldBg(isDark),
           appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(128),
+            preferredSize: const Size.fromHeight(176),
             child: AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle.light,
-              child: AuroraHeader(
-                compact: true,
+              child: RailwayScene(
+                height: 176 + MediaQuery.paddingOf(context).top,
                 radius: Radii.xxl,
+                coaches: 2,
+                trainScale: 0.11,
                 child: SafeArea(
                   bottom: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -328,7 +354,7 @@ class _TripsScreenState extends State<TripsScreen> {
                               ),
                           ],
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 6),
                         Text(
                           lang.tr('Trips & Tickets', 'ট্রিপস ও টিকেট'),
                           maxLines: 1,
@@ -336,8 +362,11 @@ class _TripsScreenState extends State<TripsScreen> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 26,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w900,
                             letterSpacing: -0.6,
+                            shadows: [
+                              Shadow(color: Colors.black54, blurRadius: 10),
+                            ],
                           ),
                         ),
                         Text(
@@ -353,6 +382,7 @@ class _TripsScreenState extends State<TripsScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        const Spacer(),
                       ],
                     ),
                   ),
@@ -382,7 +412,8 @@ class _TripsScreenState extends State<TripsScreen> {
                         onTap: () {
                           if (_activeTab != _MainTab.purchased) {
                             setState(() => _activeTab = _MainTab.purchased);
-                            if (_purchasedTickets == null && !_loadingPurchased) {
+                            if (_purchasedTickets == null &&
+                                !_loadingPurchased) {
                               _fetchPurchasedTickets();
                             }
                           }
@@ -473,7 +504,10 @@ class _TripsScreenState extends State<TripsScreen> {
             if (count != null && count > 0) ...[
               const SizedBox(width: 5),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 1.5,
+                ),
                 decoration: BoxDecoration(
                   color: isActive
                       ? Colors.white.withValues(alpha: 0.22)
@@ -571,15 +605,27 @@ class _TripsScreenState extends State<TripsScreen> {
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 icon: const Icon(Icons.login_rounded, size: 18),
-                label: Text(lang.tr('Log in with Railway Account', 'রেলওয়ে অ্যাকাউন্টে লগইন করুন')),
+                label: Text(
+                  lang.tr(
+                    'Log in with Railway Account',
+                    'রেলওয়ে অ্যাকাউন্টে লগইন করুন',
+                  ),
+                ),
                 onPressed: () async {
                   await Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const WebviewLoginScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const WebviewLoginScreen(),
+                    ),
                   );
                   _fetchPurchasedTickets();
                 },
@@ -597,10 +643,17 @@ class _TripsScreenState extends State<TripsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.error),
+              const Icon(
+                Icons.error_outline_rounded,
+                size: 48,
+                color: AppColors.error,
+              ),
               const SizedBox(height: 12),
               Text(
-                lang.tr('Could not load purchase history', 'ক্রয় ইতিহাস লোড করা যায়নি'),
+                lang.tr(
+                  'Could not load purchase history',
+                  'ক্রয় ইতিহাস লোড করা যায়নি',
+                ),
                 style: TextStyle(
                   color: AppColors.textPrimary(isDark),
                   fontSize: 15,
@@ -656,7 +709,10 @@ class _TripsScreenState extends State<TripsScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    lang.tr('No Purchased Tickets Found', 'কোনো ক্রয়কৃত টিকেট পাওয়া যায়নি'),
+                    lang.tr(
+                      'No Purchased Tickets Found',
+                      'কোনো ক্রয়কৃত টিকেট পাওয়া যায়নি',
+                    ),
                     style: TextStyle(
                       color: AppColors.textPrimary(isDark),
                       fontSize: 16,
@@ -730,9 +786,11 @@ class _TripsScreenState extends State<TripsScreen> {
               ),
               const SizedBox(width: 8),
               _filterChip(
-                label: '${lang.tr("Successful", "সফল")} (${successfulTrips.length})',
+                label:
+                    '${lang.tr("Successful", "সফল")} (${successfulTrips.length})',
                 selected: _autoBookFilter == _TripFilter.successful,
-                onTap: () => setState(() => _autoBookFilter = _TripFilter.successful),
+                onTap: () =>
+                    setState(() => _autoBookFilter = _TripFilter.successful),
                 color: AppColors.primary,
                 isDark: isDark,
               ),
@@ -740,7 +798,8 @@ class _TripsScreenState extends State<TripsScreen> {
               _filterChip(
                 label: '${lang.tr("Failed", "ব্যর্থ")} (${failedTrips.length})',
                 selected: _autoBookFilter == _TripFilter.failed,
-                onTap: () => setState(() => _autoBookFilter = _TripFilter.failed),
+                onTap: () =>
+                    setState(() => _autoBookFilter = _TripFilter.failed),
                 color: AppColors.error,
                 isDark: isDark,
               ),
@@ -758,9 +817,11 @@ class _TripsScreenState extends State<TripsScreen> {
                   itemBuilder: (context, index) {
                     final item = filtered[index];
                     return Dismissible(
-                      key: ValueKey(item.id.isNotEmpty
-                          ? item.id
-                          : 'trip_${item.createdAt.millisecondsSinceEpoch}_$index'),
+                      key: ValueKey(
+                        item.id.isNotEmpty
+                            ? item.id
+                            : 'trip_${item.createdAt.millisecondsSinceEpoch}_$index',
+                      ),
                       direction: DismissDirection.endToStart,
                       background: Container(
                         alignment: Alignment.centerRight,
@@ -810,7 +871,10 @@ class _TripsScreenState extends State<TripsScreen> {
                                 label: lang.tr('Undo', 'পূর্বাবস্থায় আনুন'),
                                 textColor: AppColors.accent,
                                 onPressed: () {
-                                  TripHistoryService().restoreTrip(removedIndex, removedRecord);
+                                  TripHistoryService().restoreTrip(
+                                    removedIndex,
+                                    removedRecord,
+                                  );
                                 },
                               ),
                             ),
@@ -845,9 +909,7 @@ class _TripsScreenState extends State<TripsScreen> {
               : AppColors.cardBg(isDark),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected
-                ? activeColor
-                : AppColors.cardBorder(isDark),
+            color: selected ? activeColor : AppColors.cardBorder(isDark),
             width: selected ? 1.4 : 1.0,
           ),
         ),
@@ -888,10 +950,19 @@ class _TripsScreenState extends State<TripsScreen> {
             const SizedBox(height: 16),
             Text(
               _autoBookFilter == _TripFilter.all
-                  ? lang.tr('No Automation History Yet', 'কোনো অটো-বুকিং ইতিহাস নেই')
+                  ? lang.tr(
+                      'No Automation History Yet',
+                      'কোনো অটো-বুকিং ইতিহাস নেই',
+                    )
                   : _autoBookFilter == _TripFilter.successful
-                      ? lang.tr('No Successful Auto-Bookings', 'কোনো সফল অটো-বুকিং নেই')
-                      : lang.tr('No Failed Auto-Bookings', 'কোনো ব্যর্থ অটো-বুকিং নেই'),
+                  ? lang.tr(
+                      'No Successful Auto-Bookings',
+                      'কোনো সফল অটো-বুকিং নেই',
+                    )
+                  : lang.tr(
+                      'No Failed Auto-Bookings',
+                      'কোনো ব্যর্থ অটো-বুকিং নেই',
+                    ),
               style: TextStyle(
                 color: AppColors.textPrimary(isDark),
                 fontSize: 16,
@@ -1002,13 +1073,15 @@ class _PurchasedTicketCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF1E293B)
-                  : const Color(0xFFF8FAFC),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(17),
+              ),
               border: Border(
                 bottom: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
                 ),
               ),
             ),
@@ -1056,7 +1129,10 @@ class _PurchasedTicketCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: ticket.isRefunded
                         ? AppColors.warning.withValues(alpha: 0.15)
@@ -1072,9 +1148,13 @@ class _PurchasedTicketCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        ticket.isRefunded ? Icons.undo_rounded : Icons.check_circle_rounded,
+                        ticket.isRefunded
+                            ? Icons.undo_rounded
+                            : Icons.check_circle_rounded,
                         size: 11,
-                        color: ticket.isRefunded ? AppColors.warning : AppColors.success,
+                        color: ticket.isRefunded
+                            ? AppColors.warning
+                            : AppColors.success,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -1082,7 +1162,9 @@ class _PurchasedTicketCard extends StatelessWidget {
                             ? lang.tr('REFUNDED', 'রিফান্ডকৃত')
                             : lang.tr('CONFIRMED', 'নিশ্চিত'),
                         style: TextStyle(
-                          color: ticket.isRefunded ? AppColors.warning : AppColors.success,
+                          color: ticket.isRefunded
+                              ? AppColors.warning
+                              : AppColors.success,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.4,
@@ -1150,7 +1232,10 @@ class _PurchasedTicketCard extends StatelessWidget {
                           : const Icon(Icons.open_in_browser_rounded, size: 18),
                       label: Text(
                         isDownloading
-                            ? lang.tr('Opening Browser Download...', 'ব্রাউজারে খোলা হচ্ছে...')
+                            ? lang.tr(
+                                'Opening Browser Download...',
+                                'ব্রাউজারে খোলা হচ্ছে...',
+                              )
                             : lang.tr('Download', 'ডাউনলোড'),
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
@@ -1168,10 +1253,14 @@ class _PurchasedTicketCard extends StatelessWidget {
                     height: 42,
                     width: 42,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
                       ),
                     ),
                     child: Icon(
@@ -1190,13 +1279,20 @@ class _PurchasedTicketCard extends StatelessWidget {
                         TicketDownloadService.directDownloadUrl(ticket.orderId),
                       );
                     } else if (val == 'copy') {
-                      Clipboard.setData(ClipboardData(
-                        text: TicketDownloadService.directDownloadUrl(ticket.orderId),
-                      ));
+                      Clipboard.setData(
+                        ClipboardData(
+                          text: TicketDownloadService.directDownloadUrl(
+                            ticket.orderId,
+                          ),
+                        ),
+                      );
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            lang.tr('Ticket PDF link copied to clipboard!', 'টিকেট লিংক ক্লিপবোর্ডে কপি করা হয়েছে!'),
+                            lang.tr(
+                              'Ticket PDF link copied to clipboard!',
+                              'টিকেট লিংক ক্লিপবোর্ডে কপি করা হয়েছে!',
+                            ),
                           ),
                           behavior: SnackBarBehavior.floating,
                         ),
@@ -1208,10 +1304,17 @@ class _PurchasedTicketCard extends StatelessWidget {
                       value: 'portal',
                       child: Row(
                         children: [
-                          const Icon(Icons.language_rounded, size: 18, color: AppColors.primary),
+                          const Icon(
+                            Icons.language_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
                           const SizedBox(width: 8),
                           Text(
-                            lang.tr('Open Railway Website Portal', 'রেলওয়ে ওয়েবসাইট পোর্টালে যান'),
+                            lang.tr(
+                              'Open Railway Website Portal',
+                              'রেলওয়ে ওয়েবসাইট পোর্টালে যান',
+                            ),
                             style: const TextStyle(fontSize: 12.5),
                           ),
                         ],
@@ -1221,10 +1324,17 @@ class _PurchasedTicketCard extends StatelessWidget {
                       value: 'direct',
                       child: Row(
                         children: [
-                          const Icon(Icons.link_rounded, size: 18, color: AppColors.primary),
+                          const Icon(
+                            Icons.link_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
                           const SizedBox(width: 8),
                           Text(
-                            lang.tr('Open Direct Ticket URL', 'সরাসরি টিকিটের লিংক খুলুন'),
+                            lang.tr(
+                              'Open Direct Ticket URL',
+                              'সরাসরি টিকিটের লিংক খুলুন',
+                            ),
                             style: const TextStyle(fontSize: 12.5),
                           ),
                         ],
@@ -1234,10 +1344,17 @@ class _PurchasedTicketCard extends StatelessWidget {
                       value: 'copy',
                       child: Row(
                         children: [
-                          const Icon(Icons.copy_rounded, size: 18, color: AppColors.primary),
+                          const Icon(
+                            Icons.copy_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
                           const SizedBox(width: 8),
                           Text(
-                            lang.tr('Copy Ticket Link', 'টিকিটের লিংক কপি করুন'),
+                            lang.tr(
+                              'Copy Ticket Link',
+                              'টিকিটের লিংক কপি করুন',
+                            ),
                             style: const TextStyle(fontSize: 12.5),
                           ),
                         ],
@@ -1334,16 +1451,19 @@ class _TripCard extends StatelessWidget {
       badgeText = lang.tr('FAILED', 'ব্যর্থ');
     }
 
-    final formattedTime = DateFormat('dd MMM, hh:mm a').format(record.createdAt);
+    final formattedTime = DateFormat('dd MMM, hh:mm a')
+        .format(record.createdAt);
     final friendlyReason = friendlyErrorMessage(record.failureReason);
     final rawReason = (record.failureReason ?? '').toLowerCase();
-    final isTurnstileOrRaw = rawReason.contains('422') ||
+    final isTurnstileOrRaw =
+        rawReason.contains('422') ||
         rawReason.contains('turnstile') ||
         rawReason.contains('cft_response') ||
         rawReason.contains('verification') ||
         rawReason.contains('{code:') ||
         friendlyReason.toLowerCase().contains('human check');
-    final shouldShowFailure = isExpired ||
+    final shouldShowFailure =
+        isExpired ||
         (record.failureReason != null &&
             record.failureReason!.isNotEmpty &&
             !isTurnstileOrRaw &&
@@ -1376,7 +1496,10 @@ class _TripCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3.5,
+                ),
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
@@ -1475,15 +1598,27 @@ class _TripCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.event_seat_rounded, size: 14, color: AppColors.primary),
+                const Icon(
+                  Icons.event_seat_rounded,
+                  size: 14,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     record.seatNumbers.isNotEmpty
                         ? '${lang.tr("Seats", "আসন")}: ${record.seatNumbers.join(", ")} (${record.coachName})'
                         : (record.coachName.isNotEmpty
-                            ? '${lang.tr("Coach", "বগি")}: ${record.coachName}'
-                            : (isFailed ? lang.tr('No seats held', 'কোনো আসন ধরা যায়নি') : lang.tr('Seats pending', 'আসন প্রক্রিয়াধীন'))),
+                              ? '${lang.tr("Coach", "বগি")}: ${record.coachName}'
+                              : (isFailed
+                                    ? lang.tr(
+                                        'No seats held',
+                                        'কোনো আসন ধরা যায়নি',
+                                      )
+                                    : lang.tr(
+                                        'Seats pending',
+                                        'আসন প্রক্রিয়াধীন',
+                                      ))),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1562,13 +1697,21 @@ class _TripCard extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 16),
                 label: Text(
-                  lang.tr('Continue Reservation & OTP', 'বুকিং ও ওটিপি যাচাই চালিয়ে যান'),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  lang.tr(
+                    'Continue Reservation & OTP',
+                    'বুকিং ও ওটিপি যাচাই চালিয়ে যান',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const ReservationScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const ReservationScreen(),
+                    ),
                   );
                 },
               ),

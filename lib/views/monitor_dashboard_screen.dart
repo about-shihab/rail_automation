@@ -19,6 +19,7 @@ import '../utils/app_theme.dart';
 import '../utils/friendly_error.dart';
 import '../utils/railway_stations.dart';
 import '../design/components.dart';
+import '../design/train_art.dart';
 import 'app_shell.dart';
 import 'booking_screen.dart';
 import 'recharge_credit_dialog.dart';
@@ -454,6 +455,7 @@ class _MonitorDashboardScreenState extends State<MonitorDashboardScreen>
       content = _EmptyMonitorView(isDark: isDark, anim: _anim);
     }
 
+    final hasWatch = m.isMonitoring || m.dateOfJourney.isNotEmpty;
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg(isDark),
       appBar: _ScenicMonitorAppBar(
@@ -461,6 +463,8 @@ class _MonitorDashboardScreenState extends State<MonitorDashboardScreen>
         isMonitoring: m.isMonitoring,
         isScheduled: m.isScheduled,
         isDark: isDark,
+        fromCity: hasWatch ? m.fromCity : '',
+        toCity: hasWatch ? m.toCity : '',
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -496,35 +500,55 @@ class _ScenicMonitorAppBar extends StatelessWidget
   final bool isMonitoring;
   final bool isScheduled;
   final bool isDark;
+  final String fromCity;
+  final String toCity;
 
   const _ScenicMonitorAppBar({
     required this.credits,
     required this.isMonitoring,
     this.isScheduled = false,
     required this.isDark,
+    this.fromCity = '',
+    this.toCity = '',
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(128);
+  Size get preferredSize => const Size.fromHeight(206);
 
   @override
   Widget build(BuildContext context) {
     final lang = LanguageService.of(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final live = isMonitoring && !isScheduled;
     final (Color tone, String status) = isScheduled
-        ? (AppColors.indigo, lang.tr('Scheduled', 'নির্ধারিত'))
+        ? (const Color(0xFFA5B4FC), lang.tr('Scheduled', 'নির্ধারিত'))
         : isMonitoring
         ? (AppColors.primary, lang.tr('Live', 'লাইভ'))
         : (Colors.white70, lang.tr('Idle', 'নিষ্ক্রিয়'));
+    final hasRoute = fromCity.isNotEmpty && toCity.isNotEmpty;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: AuroraHeader(
-        compact: true,
+      child: RailwayScene(
+        height: preferredSize.height + top,
         radius: Radii.xxl,
-        child: SafeArea(
-          bottom: false,
+        coaches: 3,
+        travel: live,
+        night: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: 0.35),
+                Colors.transparent,
+              ],
+              stops: const [0, 0.6],
+            ),
+          ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
+            padding: EdgeInsets.fromLTRB(20, top + 8, 12, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -540,7 +564,6 @@ class _ScenicMonitorAppBar extends StatelessWidget
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
                           color: Colors.white,
                         ),
                       ),
@@ -551,9 +574,8 @@ class _ScenicMonitorAppBar extends StatelessWidget
                     ),
                   ],
                 ),
-                const Spacer(),
+                const SizedBox(height: 12),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Text(
@@ -563,19 +585,20 @@ class _ScenicMonitorAppBar extends StatelessWidget
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 26,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w900,
                           letterSpacing: -0.6,
+                          shadows: [
+                            Shadow(color: Colors.black54, blurRadius: 10),
+                          ],
                         ),
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
+                        color: Colors.black.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(Radii.pill),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.16),
-                        ),
+                        border: Border.all(color: tone.withValues(alpha: 0.5)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -590,7 +613,6 @@ class _ScenicMonitorAppBar extends StatelessWidget
                               color: Colors.white,
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 0.3,
                             ),
                           ),
                         ],
@@ -598,6 +620,23 @@ class _ScenicMonitorAppBar extends StatelessWidget
                     ),
                   ],
                 ),
+                if (hasRoute) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      SplitFlapText(stationCode(fromCity), size: 15),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Icon(
+                          Icons.east_rounded,
+                          size: 16,
+                          color: Colors.white.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      SplitFlapText(stationCode(toCity), size: 15),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

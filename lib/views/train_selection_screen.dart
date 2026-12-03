@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../design/aurora_header.dart';
 import 'app_shell.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/auth_session.dart';
@@ -71,7 +73,8 @@ class TrainSelectionScreen extends StatelessWidget {
       return;
     }
 
-    final isSameRoute = monitor.isMonitoring &&
+    final isSameRoute =
+        monitor.isMonitoring &&
         monitor.fromCity.toLowerCase() == fromCity.toLowerCase() &&
         monitor.toCity.toLowerCase() == toCity.toLowerCase() &&
         monitor.dateOfJourney == dateOfJourney;
@@ -84,27 +87,44 @@ class TrainSelectionScreen extends StatelessWidget {
             context: context,
             builder: (ctx) => AlertDialog(
               backgroundColor: const Color(0xFF0F172A),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: Row(
                 children: [
-                  const Icon(Icons.radar_rounded, color: AppColors.primary, size: 22),
+                  const Icon(
+                    Icons.radar_rounded,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       train,
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
               ),
               content: Text(
                 '$train is actively being monitored for auto-booking.',
-                style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, 'remove'),
-                  child: const Text('Remove from Search', style: TextStyle(color: AppColors.error)),
+                  child: const Text(
+                    'Remove from Search',
+                    style: TextStyle(color: AppColors.error),
+                  ),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, 'view'),
@@ -138,7 +158,9 @@ class TrainSelectionScreen extends StatelessWidget {
           monitor.addTrainToMonitoring(train);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('✅ Added $train to active auto-booking! (Monitoring ${monitor.targetTrains.length} trains)'),
+              content: Text(
+                '✅ Added $train to active auto-booking! (Monitoring ${monitor.targetTrains.length} trains)',
+              ),
               behavior: SnackBarBehavior.floating,
               backgroundColor: AppColors.primaryDark,
             ),
@@ -153,32 +175,51 @@ class TrainSelectionScreen extends StatelessWidget {
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: const Color(0xFF0F172A),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             title: const Row(
               children: [
-                Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 22),
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: AppColors.warning,
+                  size: 22,
+                ),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Stop Current Search First',
-                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
             ),
             content: Text(
               'A search is already active for ${monitor.fromCity} → ${monitor.toCity} ("${currentTrain ?? 'Active'}").\n\nStop the current search to monitor this route?',
-              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Keep Current', style: TextStyle(color: Colors.white60)),
+                child: const Text(
+                  'Keep Current',
+                  style: TextStyle(color: Colors.white60),
+                ),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.error,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('Stop & Switch'),
@@ -205,7 +246,8 @@ class TrainSelectionScreen extends StatelessWidget {
         builder: (_) => _ClassSheet(seatTypes: selectedTrain.seatTypes),
       );
       if (selected == null || !context.mounted) return;
-      seatClass = (selected.type.toUpperCase() == 'ALL' ||
+      seatClass =
+          (selected.type.toUpperCase() == 'ALL' ||
               selected.type.toUpperCase() == 'RANDOM')
           ? null
           : selected.type;
@@ -214,7 +256,9 @@ class TrainSelectionScreen extends StatelessWidget {
       RechargeCreditDialog.show(context);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('You have 0 credits. Please buy credits to auto-book tickets.'),
+          content: Text(
+            'You have 0 credits. Please buy credits to auto-book tickets.',
+          ),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -222,8 +266,13 @@ class TrainSelectionScreen extends StatelessWidget {
       return;
     }
     final effectiveClass = seatClass;
-    final selectedTrain = searchResponse.trains.where((t) => t.tripNumber == train).firstOrNull;
-    final isLowProbability = _isTrainLowProbability(selectedTrain, effectiveClass);
+    final selectedTrain = searchResponse.trains
+        .where((t) => t.tripNumber == train)
+        .firstOrNull;
+    final isLowProbability = _isTrainLowProbability(
+      selectedTrain,
+      effectiveClass,
+    );
 
     if (isLowProbability && selectedTrain != null) {
       final depTime = MonitorService.parseDepartureDateTime(
@@ -232,7 +281,9 @@ class TrainSelectionScreen extends StatelessWidget {
         dateOfJourney: dateOfJourney,
         departureFullDate: selectedTrain.departureFullDate,
       );
-      final hoursLeft = depTime != null ? depTime.difference(DateTime.now()).inMinutes / 60.0 : 5.0;
+      final hoursLeft = depTime != null
+          ? depTime.difference(DateTime.now()).inMinutes / 60.0
+          : 5.0;
       final proceed = await _showLowProbabilityWarning(
         context,
         trainName: train,
@@ -276,7 +327,9 @@ class TrainSelectionScreen extends StatelessWidget {
   }) {
     if (train == null) return false;
     final bool hasSeats = seatClass != null
-        ? train.seatTypes.any((s) => s.type == seatClass && s.seatCounts.online > 0)
+        ? train.seatTypes.any(
+            (s) => s.type == seatClass && s.seatCounts.online > 0,
+          )
         : train.totalOnlineSeats > 0;
     if (hasSeats) return false;
 
@@ -322,7 +375,10 @@ class TrainSelectionScreen extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                lang.tr('Low Ticket Probability', 'টিকিট পাওয়ার সম্ভাবনা অত্যন্ত কম'),
+                lang.tr(
+                  'Low Ticket Probability',
+                  'টিকিট পাওয়ার সম্ভাবনা অত্যন্ত কম',
+                ),
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
@@ -390,7 +446,9 @@ class TrainSelectionScreen extends StatelessWidget {
       RechargeCreditDialog.show(context);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('You have 0 credits. Please buy credits to auto-book tickets.'),
+          content: Text(
+            'You have 0 credits. Please buy credits to auto-book tickets.',
+          ),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -399,7 +457,8 @@ class TrainSelectionScreen extends StatelessWidget {
     }
 
     final monitor = Provider.of<MonitorService>(context, listen: false);
-    final isSameRoute = monitor.isMonitoring &&
+    final isSameRoute =
+        monitor.isMonitoring &&
         monitor.fromCity.toLowerCase() == fromCity.toLowerCase() &&
         monitor.toCity.toLowerCase() == toCity.toLowerCase() &&
         monitor.dateOfJourney == dateOfJourney;
@@ -418,9 +477,13 @@ class TrainSelectionScreen extends StatelessWidget {
       return;
     }
 
-    final lowProbTrains = searchResponse.trains.where(
-      (t) => selectedTrains.contains(t.tripNumber) && _isTrainLowProbability(t, initialClass),
-    ).toList();
+    final lowProbTrains = searchResponse.trains
+        .where(
+          (t) =>
+              selectedTrains.contains(t.tripNumber) &&
+              _isTrainLowProbability(t, initialClass),
+        )
+        .toList();
     final hasLowProb = lowProbTrains.isNotEmpty;
     if (hasLowProb) {
       final proceed = await _showLowProbabilityWarning(
@@ -455,7 +518,9 @@ class TrainSelectionScreen extends StatelessWidget {
       RechargeCreditDialog.show(context);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('You have 0 credits. Please buy credits to book seats.'),
+          content: Text(
+            'You have 0 credits. Please buy credits to book seats.',
+          ),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -488,7 +553,8 @@ class TrainSelectionScreen extends StatelessWidget {
 
     // If random seat class was selected, resolve to SNIGDHA (or available class with valid tripId)
     // because Railway response provides layouts across all classes.
-    final effectiveSeatType = (seatType.type.toUpperCase() == 'ALL' ||
+    final effectiveSeatType =
+        (seatType.type.toUpperCase() == 'ALL' ||
             seatType.type.toUpperCase() == 'RANDOM' ||
             seatType.tripId == null)
         ? train.seatTypes.firstWhere(
@@ -537,10 +603,7 @@ class TrainSelectionScreen extends StatelessWidget {
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
             systemOverlayStyle: SystemUiOverlayStyle.light,
-            flexibleSpace: const AuroraHeader(
-              compact: true,
-              radius: Radii.xl,
-            ),
+            flexibleSpace: const AuroraHeader(compact: true, radius: Radii.xl),
             leading: NavAction(
               icon: Theme.of(context).platform == TargetPlatform.iOS
                   ? Icons.arrow_back_ios_new_rounded
@@ -622,7 +685,11 @@ class TrainSelectionScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: Row(
                   children: [
-                    _Chip(Icons.train_rounded, '${trains.length}', lang.tr('trains', 'টি ট্রেন')),
+                    _Chip(
+                      Icons.train_rounded,
+                      '${trains.length}',
+                      lang.tr('trains', 'টি ট্রেন'),
+                    ),
                     const SizedBox(width: 8),
                     if (totalSeats > 0)
                       _Chip(
@@ -636,7 +703,8 @@ class TrainSelectionScreen extends StatelessWidget {
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: GestureDetector(
-                            onTap: () => AppShell.goTo(context, AppShell.tabMonitor),
+                            onTap: () =>
+                                AppShell.goTo(context, AppShell.tabMonitor),
                             child: Container(
                               margin: const EdgeInsets.only(left: 8),
                               padding: const EdgeInsets.symmetric(
@@ -647,7 +715,9 @@ class TrainSelectionScreen extends StatelessWidget {
                                 color: AppColors.primary.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: AppColors.primary.withValues(alpha: 0.5),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.5,
+                                  ),
                                 ),
                               ),
                               child: Row(
@@ -692,31 +762,50 @@ class TrainSelectionScreen extends StatelessWidget {
                 margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E1504) : const Color(0xFFFFFBEB),
+                  color: isDark
+                      ? const Color(0xFF1E1504)
+                      : const Color(0xFFFFFBEB),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFF59E0B), width: 1.2),
+                  border: Border.all(
+                    color: const Color(0xFFF59E0B),
+                    width: 1.2,
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.bolt_rounded, color: Color(0xFFF59E0B), size: 24),
+                    const Icon(
+                      Icons.bolt_rounded,
+                      color: Color(0xFFF59E0B),
+                      size: 24,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            lang.tr('0 Credits Available', '০ ক্রেডিট অবশিষ্ট আছে'),
+                            lang.tr(
+                              '0 Credits Available',
+                              '০ ক্রেডিট অবশিষ্ট আছে',
+                            ),
                             style: TextStyle(
-                              color: isDark ? Colors.white : const Color(0xFF92400E),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF92400E),
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            lang.tr('1 credit is deducted per successful booking. Please buy credit to auto-book.', 'প্রতিটি সফল বুকিংয়ে ১ ক্রেডিট কাটা হবে। অটো-বুক করতে ক্রেডিট কিনুন।'),
+                            lang.tr(
+                              '1 credit is deducted per successful booking. Please buy credit to auto-book.',
+                              'প্রতিটি সফল বুকিংয়ে ১ ক্রেডিট কাটা হবে। অটো-বুক করতে ক্রেডিট কিনুন।',
+                            ),
                             style: TextStyle(
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF78350F),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF78350F),
                               fontSize: 11,
                             ),
                           ),
@@ -727,11 +816,22 @@ class TrainSelectionScreen extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFF59E0B),
                         foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       onPressed: () => RechargeCreditDialog.show(context),
-                      child: Text(lang.tr('Buy Credit', 'ক্রেডিট কিনুন'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      child: Text(
+                        lang.tr('Buy Credit', 'ক্রেডিট কিনুন'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -743,9 +843,14 @@ class TrainSelectionScreen extends StatelessWidget {
             SliverToBoxAdapter(
               child: Container(
                 margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F2419) : const Color(0xFFE8F5E9),
+                  color: isDark
+                      ? const Color(0xFF0F2419)
+                      : const Color(0xFFE8F5E9),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: AppColors.primary.withValues(alpha: 0.4),
@@ -754,14 +859,21 @@ class TrainSelectionScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.playlist_add_check_rounded, color: AppColors.primary, size: 24),
+                    const Icon(
+                      Icons.playlist_add_check_rounded,
+                      color: AppColors.primary,
+                      size: 24,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            lang.tr('Multi-Train Auto-Booking', 'একাধিক ট্রেন অটো-বুকিং'),
+                            lang.tr(
+                              'Multi-Train Auto-Booking',
+                              'একাধিক ট্রেন অটো-বুকিং',
+                            ),
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
@@ -769,7 +881,10 @@ class TrainSelectionScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            lang.tr('Select multiple trains on this route. Same API checks all. Each train auto-book to OTP send costs 1 credit.', 'এই রুটের একাধিক ট্রেন বাছাই করুন। সব ট্রেন একই সাথে চেক হবে। ওটিপি পাঠানোর জন্য প্রতি ট্রেনে ১ ক্রেডিট লাগবে।'),
+                            lang.tr(
+                              'Select multiple trains on this route. Same API checks all. Each train auto-book to OTP send costs 1 credit.',
+                              'এই রুটের একাধিক ট্রেন বাছাই করুন। সব ট্রেন একই সাথে চেক হবে। ওটিপি পাঠানোর জন্য প্রতি ট্রেনে ১ ক্রেডিট লাগবে।',
+                            ),
                             style: TextStyle(
                               color: AppColors.textSecondary(isDark),
                               fontSize: 11,
@@ -784,11 +899,22 @@ class TrainSelectionScreen extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       icon: const Icon(Icons.tune_rounded, size: 14),
-                      label: Text(lang.tr('Select Train', 'ট্রেন বাছাই'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      label: Text(
+                        lang.tr('Select Train', 'ট্রেন বাছাই'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
                       onPressed: () => _openMultiTrainAutoBook(context),
                     ),
                   ],
@@ -808,11 +934,18 @@ class TrainSelectionScreen extends StatelessWidget {
                 }
                 return Container(
                   margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: isThrottled
-                        ? (isDark ? const Color(0xFF2E1500) : const Color(0xFFFFF7ED))
-                        : (isDark ? const Color(0xFF0B192C) : const Color(0xFFF0FDF4)),
+                        ? (isDark
+                              ? const Color(0xFF2E1500)
+                              : const Color(0xFFFFF7ED))
+                        : (isDark
+                              ? const Color(0xFF0B192C)
+                              : const Color(0xFFF0FDF4)),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: isThrottled
@@ -823,9 +956,13 @@ class TrainSelectionScreen extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        isThrottled ? Icons.hourglass_top_rounded : Icons.sync_rounded,
+                        isThrottled
+                            ? Icons.hourglass_top_rounded
+                            : Icons.sync_rounded,
                         size: 15,
-                        color: isThrottled ? const Color(0xFFF97316) : const Color(0xFF10B981),
+                        color: isThrottled
+                            ? const Color(0xFFF97316)
+                            : const Color(0xFF10B981),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -842,8 +979,12 @@ class TrainSelectionScreen extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             color: isThrottled
-                                ? (isDark ? const Color(0xFFFDBA74) : const Color(0xFFC2410C))
-                                : (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857)),
+                                ? (isDark
+                                      ? const Color(0xFFFDBA74)
+                                      : const Color(0xFFC2410C))
+                                : (isDark
+                                      ? const Color(0xFF6EE7B7)
+                                      : const Color(0xFF047857)),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -869,7 +1010,10 @@ class TrainSelectionScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          lang.tr('No trains found', 'কোনো ট্রেন পাওয়া যায়নি'),
+                          lang.tr(
+                            'No trains found',
+                            'কোনো ট্রেন পাওয়া যায়নি',
+                          ),
                           style: TextStyle(
                             color: AppColors.textMuted(isDark),
                             fontSize: 16,
@@ -882,40 +1026,41 @@ class TrainSelectionScreen extends StatelessWidget {
               : SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (ctx, i) {
-                        final isMon = monitor.isMonitoring &&
-                            (fromCity.toLowerCase() == monitor.fromCity.toLowerCase() &&
-                             toCity.toLowerCase() == monitor.toCity.toLowerCase() &&
-                             dateOfJourney == monitor.dateOfJourney) &&
-                            monitor.isTrainMonitored(trains[i].tripNumber);
-                        return _TrainCard(
-                          train: trains[i],
-                          from: fromCity,
-                          to: toCity,
-                          date: dateOfJourney,
-                          seatClass: initialClass,
-                          isDark: isDark,
-                          isMonitored: isMon,
-                          onWatch: () => _watch(ctx, train: trains[i].tripNumber),
-                          onBook: () => _book(ctx, trains[i]),
-                          showIntermediateSearch:
-                              !trains[i].hasAnyOnlineSeats ||
-                              (initialClass != null &&
-                                  initialClass != 'ALL' &&
-                                  initialClass != 'RANDOM' &&
-                                  !(trains[i].seatTypeByName(initialClass!)
-                                          ?.isAvailable ??
-                                      false)),
-                          onSeatWatch: (seat) => _watch(
-                            ctx,
-                            train: trains[i].tripNumber,
-                            seatClass: seat.type,
-                          ),
-                        );
-                      },
-                      childCount: trains.length,
-                    ),
+                    delegate: SliverChildBuilderDelegate((ctx, i) {
+                      final isMon =
+                          monitor.isMonitoring &&
+                          (fromCity.toLowerCase() ==
+                                  monitor.fromCity.toLowerCase() &&
+                              toCity.toLowerCase() ==
+                                  monitor.toCity.toLowerCase() &&
+                              dateOfJourney == monitor.dateOfJourney) &&
+                          monitor.isTrainMonitored(trains[i].tripNumber);
+                      return _TrainCard(
+                        train: trains[i],
+                        from: fromCity,
+                        to: toCity,
+                        date: dateOfJourney,
+                        seatClass: initialClass,
+                        isDark: isDark,
+                        isMonitored: isMon,
+                        onWatch: () => _watch(ctx, train: trains[i].tripNumber),
+                        onBook: () => _book(ctx, trains[i]),
+                        showIntermediateSearch:
+                            !trains[i].hasAnyOnlineSeats ||
+                            (initialClass != null &&
+                                initialClass != 'ALL' &&
+                                initialClass != 'RANDOM' &&
+                                !(trains[i]
+                                        .seatTypeByName(initialClass!)
+                                        ?.isAvailable ??
+                                    false)),
+                        onSeatWatch: (seat) => _watch(
+                          ctx,
+                          train: trains[i].tripNumber,
+                          seatClass: seat.type,
+                        ),
+                      );
+                    }, childCount: trains.length),
                   ),
                 ),
         ],
@@ -968,8 +1113,8 @@ class _TrainCard extends StatelessWidget {
           color: isMonitored
               ? AppColors.primary
               : hasSeats
-                  ? AppColors.primary.withValues(alpha: 0.5)
-                  : AppColors.cardBorder(isDark),
+              ? AppColors.primary.withValues(alpha: 0.5)
+              : AppColors.cardBorder(isDark),
           width: isMonitored ? 2.0 : (hasSeats ? 1.5 : 1.0),
         ),
         boxShadow: (isMonitored || (hasSeats && isDark))
@@ -1003,47 +1148,71 @@ class _TrainCard extends StatelessWidget {
                           fontSize: 15,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
-                          Text(
-                            train.departureDateTime,
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          Text(
-                            '  →  ',
-                            style: TextStyle(
-                              color: AppColors.textMuted(isDark),
-                              fontSize: 12,
-                            ),
-                          ),
-                          Text(
-                            train.arrivalDateTime,
-                            style: TextStyle(
-                              color: AppColors.textSecondary(isDark),
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.info.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
+                          Flexible(
                             child: Text(
-                              train.travelTime,
-                              style: const TextStyle(
-                                color: AppColors.info,
-                                fontSize: 10,
+                              train.departureDateTime,
+                              maxLines: 2,
+                              style: TextStyle(
+                                color: AppColors.brandOn(isDark),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    train.travelTime,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.info,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          height: 2,
+                                          color: AppColors.cardBorder(isDark),
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.train_rounded,
+                                        size: 14,
+                                        color: AppColors.brandOn(isDark),
+                                      ),
+                                      Expanded(
+                                        child: Container(
+                                          height: 2,
+                                          color: AppColors.cardBorder(isDark),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              train.arrivalDateTime,
+                              maxLines: 2,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                color: AppColors.textSecondary(isDark),
                                 fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
                               ),
                             ),
                           ),
@@ -1156,7 +1325,9 @@ class _TrainCard extends StatelessWidget {
                     icon: isMonitored
                         ? Icons.radar_rounded
                         : Icons.notifications_outlined,
-                    label: isMonitored ? lang.tr('Active • View', 'সক্রিয় • দেখুন') : lang.tr('Auto-book', 'অটো-বুক'),
+                    label: isMonitored
+                        ? lang.tr('Active • View', 'সক্রিয় • দেখুন')
+                        : lang.tr('Auto-book', 'অটো-বুক'),
                     color: isMonitored ? AppColors.accent : AppColors.primary,
                     onTap: onWatch,
                     filled: isMonitored || !hasSeats,
@@ -1204,7 +1375,8 @@ class _LazyIntermediateSearchCard extends StatefulWidget {
   });
 
   @override
-  State<_LazyIntermediateSearchCard> createState() => _LazyIntermediateSearchCardState();
+  State<_LazyIntermediateSearchCard> createState() =>
+      _LazyIntermediateSearchCardState();
 }
 
 class _LazyTrainTask {
@@ -1230,7 +1402,9 @@ class _LazyIntermediateQueue {
   static final List<_LazyTrainTask> _tasks = [];
   static bool _running = false;
   static final ValueNotifier<int> queueCountNotifier = ValueNotifier(0);
-  static final ValueNotifier<String?> currentTrainNotifier = ValueNotifier(null);
+  static final ValueNotifier<String?> currentTrainNotifier = ValueNotifier(
+    null,
+  );
 
   @visibleForTesting
   static void resetForTesting() {
@@ -1301,7 +1475,8 @@ class _LazyIntermediateQueue {
   }
 }
 
-class _LazyIntermediateSearchCardState extends State<_LazyIntermediateSearchCard> {
+class _LazyIntermediateSearchCardState
+    extends State<_LazyIntermediateSearchCard> {
   static final Map<String, List<IntermediateJourney>> _cache = {};
 
   @visibleForTesting
@@ -1401,8 +1576,12 @@ class _LazyIntermediateSearchCardState extends State<_LazyIntermediateSearchCard
   Future<void> _bookLeg(IntermediateJourney journey, bool isFirstLeg) async {
     final baseTrain = isFirstLeg ? journey.first : journey.second;
     final legSeat = isFirstLeg ? journey.firstSeat : journey.secondSeat;
-    final legFrom = isFirstLeg ? canonicalStation(widget.from) : journey.canonicalVia;
-    final legTo = isFirstLeg ? journey.canonicalVia : canonicalStation(widget.to);
+    final legFrom = isFirstLeg
+        ? canonicalStation(widget.from)
+        : journey.canonicalVia;
+    final legTo = isFirstLeg
+        ? journey.canonicalVia
+        : canonicalStation(widget.to);
     final legDate = isFirstLeg ? journey.firstDate : journey.secondDate;
 
     // Dedicated single-ticket trip prevents redundant search / parallel booking calls
@@ -1470,7 +1649,11 @@ class _LazyIntermediateSearchCardState extends State<_LazyIntermediateSearchCard
             // Header
             Row(
               children: [
-                const Icon(Icons.alt_route_rounded, size: 16, color: Color(0xFF10B981)),
+                const Icon(
+                  Icons.alt_route_rounded,
+                  size: 16,
+                  color: Color(0xFF10B981),
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -1556,8 +1739,14 @@ class _LazyIntermediateSearchCardState extends State<_LazyIntermediateSearchCard
             const SizedBox(width: 8),
             Text(
               _inQueue
-                  ? lang.tr('Queued for via search...', 'ভায়া অনুসন্ধানের অপেক্ষায়...')
-                  : lang.tr('Checking via routes...', 'ভায়া রুট খোঁজা হচ্ছে...'),
+                  ? lang.tr(
+                      'Queued for via search...',
+                      'ভায়া অনুসন্ধানের অপেক্ষায়...',
+                    )
+                  : lang.tr(
+                      'Checking via routes...',
+                      'ভায়া রুট খোঁজা হচ্ছে...',
+                    ),
               style: TextStyle(
                 fontSize: 11,
                 color: isDark ? Colors.white70 : const Color(0xFF475569),
@@ -1654,7 +1843,10 @@ class _LazyIntermediateSearchCardState extends State<_LazyIntermediateSearchCard
             onPressed: onBook,
             child: Text(
               '${lang.tr("Book", "বুক")} $legNumber',
-              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -1819,10 +2011,7 @@ class _ClassSheet extends StatelessWidget {
             onTap: () => Navigator.pop(context, SeatType.randomClass),
             child: Container(
               margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -1861,7 +2050,10 @@ class _ClassSheet extends StatelessWidget {
                         Row(
                           children: [
                             Text(
-                              lang.tr('Random Class (Any Available)', 'যেকোনো শ্রেণি (আসন পেলেই)'),
+                              lang.tr(
+                                'Random Class (Any Available)',
+                                'যেকোনো শ্রেণি (আসন পেলেই)',
+                              ),
                               style: TextStyle(
                                 color: AppColors.textPrimary(isDark),
                                 fontWeight: FontWeight.bold,
@@ -1893,9 +2085,12 @@ class _ClassSheet extends StatelessWidget {
                         Text(
                           totalSeats > 0
                               ? (lang.isBangla
-                                  ? 'যে শ্রেণিতে সিট পাওয়া যাবে • মোট $totalSeats সিট'
-                                  : 'Whichever class has seats available • $totalSeats seats total')
-                              : lang.tr('Auto-books whichever class becomes available', 'যেকোনো শ্রেণিতে সিট খালি হলেই অটো-বুক হবে'),
+                                    ? 'যে শ্রেণিতে সিট পাওয়া যাবে • মোট $totalSeats সিট'
+                                    : 'Whichever class has seats available • $totalSeats seats total')
+                              : lang.tr(
+                                  'Auto-books whichever class becomes available',
+                                  'যেকোনো শ্রেণিতে সিট খালি হলেই অটো-বুক হবে',
+                                ),
                           style: TextStyle(
                             color: AppColors.textSecondary(isDark),
                             fontSize: 11.5,
@@ -2003,7 +2198,9 @@ class _MultiTrainSheetState extends State<_MultiTrainSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final lang = context.watch<LanguageService>();
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.75,
+      ),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       decoration: BoxDecoration(
         color: AppColors.cardBg(isDark),
@@ -2025,12 +2222,22 @@ class _MultiTrainSheetState extends State<_MultiTrainSheet> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(Icons.playlist_add_check_rounded, color: AppColors.primary, size: 24),
+              const Icon(
+                Icons.playlist_add_check_rounded,
+                color: AppColors.primary,
+                size: 24,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  lang.tr('Select Trains for Auto-Book', 'অটো-বুকের জন্য ট্রেন নির্বাচন'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  lang.tr(
+                    'Select Trains for Auto-Book',
+                    'অটো-বুকের জন্য ট্রেন নির্বাচন',
+                  ),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
               ),
               TextButton(
@@ -2047,7 +2254,10 @@ class _MultiTrainSheetState extends State<_MultiTrainSheet> {
                   _selected.length == widget.trains.length
                       ? lang.tr('Deselect All', 'সব বাতিল')
                       : lang.tr('Select All', 'সব নির্বাচন'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],
@@ -2058,11 +2268,17 @@ class _MultiTrainSheetState extends State<_MultiTrainSheet> {
             decoration: BoxDecoration(
               color: AppColors.primary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.25),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.bolt_rounded, color: AppColors.primary, size: 18),
+                const Icon(
+                  Icons.bolt_rounded,
+                  color: AppColors.primary,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2099,11 +2315,17 @@ class _MultiTrainSheetState extends State<_MultiTrainSheet> {
                   },
                   title: Text(
                     train.tripNumber,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                   subtitle: Text(
                     '${train.departureDateTime} → ${train.arrivalDateTime} • ${train.totalOnlineSeats} ${lang.tr("seats", "আসন")}',
-                    style: TextStyle(color: AppColors.textSecondary(isDark), fontSize: 11),
+                    style: TextStyle(
+                      color: AppColors.textSecondary(isDark),
+                      fontSize: 11,
+                    ),
                   ),
                 );
               },
@@ -2112,10 +2334,13 @@ class _MultiTrainSheetState extends State<_MultiTrainSheet> {
           const SizedBox(height: 12),
           PrimaryButton(
             label: _selected.isEmpty
-                ? lang.tr('Select At Least 1 Train', 'কমপক্ষে ১টি ট্রেন নির্বাচন করুন')
+                ? lang.tr(
+                    'Select At Least 1 Train',
+                    'কমপক্ষে ১টি ট্রেন নির্বাচন করুন',
+                  )
                 : (lang.isBangla
-                    ? 'অটো-বুক (${_selected.length}টি ট্রেন)'
-                    : 'Auto-Book (${_selected.length} Train${_selected.length > 1 ? "s" : ""})'),
+                      ? 'অটো-বুক (${_selected.length}টি ট্রেন)'
+                      : 'Auto-Book (${_selected.length} Train${_selected.length > 1 ? "s" : ""})'),
             icon: Icons.check_circle_rounded,
             onPressed: _selected.isEmpty
                 ? null

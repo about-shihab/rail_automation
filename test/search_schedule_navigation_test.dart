@@ -70,7 +70,7 @@ void main() {
         child: MaterialApp(
           navigatorKey: NotificationService.navigatorKey,
           builder: (_, child) => BookingActivityOverlay(child: child!),
-          home: const AppShell(),
+          home: const AppShell(initialTab: AppShell.tabSearch),
         ),
       ),
     );

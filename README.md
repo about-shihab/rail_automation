@@ -66,11 +66,20 @@ The interface is built on one shared design system in `lib/design/`:
 | --- | --- |
 | `tokens.dart` | Palette (brand night + emerald → aqua signal, amber credits, rose alerts), spacing, radii, motion, gradients and shadows |
 | `aurora_header.dart` | Animated aurora/rail header used behind every top bar and hero (still under reduced motion and in tests) |
+| `train_art.dart` | Hand-painted trains (locomotive, coaches, bogies, spoked wheels, smoke, headlight), the animated `RailwayScene` panorama, `RouteTrack`, split-flap station boards and station codes |
 | `components.dart` | Glass panels, icon badges, section headers, settings groups/tiles, adaptive switch, choice pills, live dot, empty states, adaptive confirm dialog and toasts |
 
 `lib/utils/app_theme.dart` maps these tokens to Material 3 light/dark themes and shared chrome (`GradientAppBar`, `AppCard`, `PrimaryButton`, header pills). The app adapts to each platform: Cupertino page transitions, alerts and switches with bouncing scroll on iOS; predictive-back transitions and Material controls on Android; system fonts on both. Native launch screens on Android (including the Android 12+ splash) and iOS use the same brand night background and app mark.
 
-Main screens: **Search** (aurora hero, boarding-pass planner with date strip, class pills and recent routes), **Tickets/Live tracker**, **Trips & Tickets** and **Profile** (wallet card and grouped settings), joined by a floating frosted navigation dock.
+App layout (five tabs, driven by a **train navigation bar**: the selected tab is the lit locomotive or coach, and changing tabs shunts the train with spinning wheels and a puff of smoke):
+
+- **Home** – a railway panorama hero with a travelling train, a departure board (split-flap station codes, live status, animated route track), ticket-stub shortcuts, favourite/recent routes with one-tap return journeys, and popular corridors.
+- **Search** – a station-board header and a numbered journey timeline: Route → Journey date → Class → Ready to depart, with a fixed depart bar.
+- **Live** – the seat watch tracker under a night railway scene showing the watched route.
+- **Trips** – purchased tickets and auto-book history.
+- **Profile** – wallet card and grouped settings.
+
+Recent and favourite routes are kept by `RouteMemory` (`lib/services/route_memory.dart`); any screen can hand a route to the planner. `test/redesign_capture_test.dart` renders every tab in light and dark to `build/design-preview/`.
 
 ## Building the iOS IPA
 

@@ -1,4 +1,5 @@
 import 'services/turnstile_gate.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -255,7 +256,7 @@ class _BangladeshRailAppState extends State<BangladeshRailApp>
       ),
       home: widget.startLoggedIn
           ? AppShell(
-              initialTab: hasSearch ? AppShell.tabMonitor : AppShell.tabSearch,
+              initialTab: hasSearch ? AppShell.tabMonitor : AppShell.tabHome,
             )
           : const WebviewLoginScreen(),
     );

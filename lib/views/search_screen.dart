@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/components.dart';
+import '../design/train_art.dart';
+import '../services/route_memory.dart';
 import '../models/auth_session.dart';
 import '../services/api_service.dart';
 import '../services/app_config.dart';
@@ -22,7 +24,6 @@ import '../services/notification_service.dart';
 import '../services/rail_api_client.dart';
 import '../services/railway_credentials_rejected.dart';
 import '../services/secure_store.dart';
-import '../services/theme_service.dart';
 import '../services/web_session_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/railway_stations.dart';
@@ -48,7 +49,6 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen>
     with TickerProviderStateMixin {
-  static const _recentKey = 'rps_recent_routes';
   static const _dateStripDays = 30;
 
   List<String> get _stations {
@@ -65,7 +65,7 @@ class _SearchScreenState extends State<SearchScreen>
   String _selectedClass = 'ALL';
   AuthSession? _auth;
   bool _loading = false;
-  List<(String, String)> _recent = const [];
+  final _memory = RouteMemory.instance;
 
   final _dateScroll = ScrollController();
 
@@ -83,11 +83,17 @@ class _SearchScreenState extends State<SearchScreen>
   void initState() {
     super.initState();
     _initSession();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollDateIntoView());
+    if (!_memory.loaded) _memory.load();
+    _memory.pendingPrefill.addListener(_applyPrefill);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _applyPrefill();
+      _scrollDateIntoView();
+    });
   }
 
   @override
   void dispose() {
+    _memory.pendingPrefill.removeListener(_applyPrefill);
     _enter.dispose();
     _dateScroll.dispose();
     super.dispose();
@@ -114,12 +120,7 @@ class _SearchScreenState extends State<SearchScreen>
       final prefs = await SharedPreferences.getInstance();
       final savedFrom = prefs.getString('rps_last_from_station');
       final savedTo = prefs.getString('rps_last_to_station');
-      final recent = (prefs.getStringList(_recentKey) ?? const [])
-          .map((e) => e.split('|'))
-          .where((p) => p.length == 2 && p[0].isNotEmpty && p[1].isNotEmpty)
-          .map((p) => (p[0], p[1]))
-          .toList();
-      if (mounted) {
+      if (mounted && _memory.pendingPrefill.value == null) {
         setState(() {
           if (savedFrom != null && savedFrom.trim().isNotEmpty) {
             _fromCity = savedFrom.trim();
@@ -127,7 +128,6 @@ class _SearchScreenState extends State<SearchScreen>
           if (savedTo != null && savedTo.trim().isNotEmpty) {
             _toCity = savedTo.trim();
           }
-          _recent = recent;
         });
       }
     } catch (_) {}
@@ -145,17 +145,15 @@ class _SearchScreenState extends State<SearchScreen>
     } catch (_) {}
   }
 
-  Future<void> _rememberRoute(String from, String to) async {
-    final route = (from.trim(), to.trim());
-    final next = [route, ..._recent.where((r) => r != route)].take(4).toList();
-    if (mounted) setState(() => _recent = next);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(
-        _recentKey,
-        next.map((r) => '${r.$1}|${r.$2}').toList(),
-      );
-    } catch (_) {}
+  Future<void> _rememberRoute(String from, String to) =>
+      _memory.remember(RailRoute(from.trim(), to.trim()));
+
+  /// Apply a route handed over from Home (favourites, recent, popular).
+  void _applyPrefill() {
+    final r = _memory.pendingPrefill.value;
+    if (r == null || !mounted) return;
+    _memory.pendingPrefill.value = null;
+    _useRoute(r);
   }
 
   Future<void> _logout() async {
@@ -401,13 +399,13 @@ class _SearchScreenState extends State<SearchScreen>
     _saveStationHistory(_fromCity, _toCity);
   }
 
-  void _useRecent((String, String) r) {
+  void _useRoute(RailRoute r) {
     HapticFeedback.selectionClick();
     setState(() {
-      _fromCity = r.$1;
-      _toCity = r.$2;
+      _fromCity = r.from;
+      _toCity = r.to;
     });
-    _saveStationHistory(r.$1, r.$2);
+    _saveStationHistory(r.from, r.to);
   }
 
   // ── Dates ────────────────────────────────────────────────────────────────
@@ -443,14 +441,6 @@ class _SearchScreenState extends State<SearchScreen>
     if (p != null) _setDate(p);
   }
 
-  String _greeting(LanguageService lang) {
-    final h = DateTime.now().hour;
-    if (h < 5) return lang.tr('Good night', 'শুভ রাত্রি');
-    if (h < 12) return lang.tr('Good morning', 'শুভ সকাল');
-    if (h < 17) return lang.tr('Good afternoon', 'শুভ অপরাহ্ন');
-    return lang.tr('Good evening', 'শুভ সন্ধ্যা');
-  }
-
   // ── Build ────────────────────────────────────────────────────────────────
 
   Widget _reveal(int order, Widget child) {
@@ -466,7 +456,7 @@ class _SearchScreenState extends State<SearchScreen>
         return Opacity(
           opacity: t,
           child: Transform.translate(
-            offset: Offset(0, 24 * (1 - t)),
+            offset: Offset(-28 * (1 - t), 0),
             child: child,
           ),
         );
@@ -477,161 +467,130 @@ class _SearchScreenState extends State<SearchScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = isDarkOf(context);
-    final themeService = context.watch<ThemeService>();
     final credit = context.watch<CreditService>();
     final monitor = context.watch<MonitorService>();
     final lang = context.watch<LanguageService>();
-    final top = MediaQuery.paddingOf(context).top;
     final outside = JourneySchedule.isOutsideWindow(
       DateFormat('dd-MMM-yyyy').format(_date),
     );
+    final hasFrom = _fromCity.trim().isNotEmpty;
+    final hasTo = _toCity.trim().isNotEmpty;
+    final progress = (hasFrom ? 0.45 : 0.0) + (hasTo ? 0.55 : 0.0);
+    final route = RailRoute(_fromCity.trim(), _toCity.trim());
+    final canFavourite = hasFrom && hasTo;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg(isDark),
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
-        child: CustomScrollView(
-          physics: railScrollPhysics(context),
-          // Later slivers paint above the hero so the overlapping card shows.
-          paintOrder: SliverPaintOrder.lastIsTop,
-          slivers: [
-            SliverToBoxAdapter(
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AuroraHeader(
-                    height: top + 236,
-                    radius: Radii.xxl,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        Space.gutter,
-                        top + 10,
-                        12,
-                        0,
+        child: Column(
+          children: [
+            _StationBoardHeader(
+              from: _fromCity,
+              to: _toCity,
+              progress: progress,
+              credits: credit.credits,
+              lang: lang,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: railScrollPhysics(context),
+                padding: const EdgeInsets.fromLTRB(14, 18, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (monitor.isMonitoring)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _LiveSearchBanner(monitor: monitor, lang: lang),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const AppBrandIcon(size: 40),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Text(
-                                      'Rail Pro',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.3,
-                                      ),
+                    _reveal(
+                      0,
+                      _Stop(
+                        number: 1,
+                        title: lang.tr('Route', 'রুট'),
+                        done: hasFrom && hasTo,
+                        trailing: canFavourite
+                            ? ListenableBuilder(
+                                listenable: _memory,
+                                builder: (context, _) {
+                                  final fav = _memory.isFavourite(route);
+                                  return IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: fav
+                                        ? lang.tr(
+                                            'Remove favourite',
+                                            'প্রিয় থেকে সরান',
+                                          )
+                                        : lang.tr(
+                                            'Save as favourite',
+                                            'প্রিয় হিসেবে রাখুন',
+                                          ),
+                                    onPressed: () {
+                                      HapticFeedback.selectionClick();
+                                      _memory.toggleFavourite(route);
+                                    },
+                                    icon: Icon(
+                                      fav
+                                          ? Icons.star_rounded
+                                          : Icons.star_outline_rounded,
+                                      color: fav
+                                          ? RailPalette.amber
+                                          : AppColors.textMuted(isDark),
                                     ),
-                                    Text(
-                                      lang.tr(
-                                        'Smart Rail Automation',
-                                        'স্মার্ট রেল অটোমেশন',
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.7,
-                                        ),
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              NavCreditPill(
-                                credits: credit.credits,
-                                onTap: () => RechargeCreditDialog.show(context),
-                              ),
-                              NavAction(
-                                icon: isDark
-                                    ? Icons.light_mode_rounded
-                                    : Icons.dark_mode_rounded,
-                                tooltip: lang.tr('Theme', 'থিম'),
-                                onTap: themeService.toggleTheme,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 26),
-                          _reveal(
-                            0,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _greeting(lang),
-                                  style: TextStyle(
-                                    color: AppColors.accent.withValues(
-                                      alpha: 0.95,
-                                    ),
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.3,
+                                  );
+                                },
+                              )
+                            : null,
+                        child: Stack(
+                          alignment: Alignment.centerRight,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(right: 54),
+                              child: Column(
+                                children: [
+                                  StationAutocomplete(
+                                    label: lang.tr('From', 'কোথা থেকে'),
+                                    value: _fromCity,
+                                    otherValue: _toCity,
+                                    icon: Icons.trip_origin_rounded,
+                                    stations: _stations,
+                                    onSelected: _handleFromChanged,
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  lang.tr(
-                                    'Where are you\nheading next?',
-                                    'আজ কোথায়\nযাত্রা করবেন?',
+                                  const SizedBox(height: 10),
+                                  StationAutocomplete(
+                                    label: lang.tr('To', 'কোথায় যাবেন'),
+                                    value: _toCity,
+                                    otherValue: _fromCity,
+                                    icon: Icons.location_on_rounded,
+                                    stations: _stations,
+                                    onSelected: _handleToChanged,
                                   ),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 30,
-                                    height: 1.12,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.8,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                            _SwapButton(
+                              onTap: _swap,
+                              turnKey: '$_fromCity/$_toCity',
+                              tooltip: lang.tr(
+                                'Swap stations',
+                                'স্টেশন অদলবদল',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-              sliver: SliverList.list(
-                children: [
-                  Transform.translate(
-                    offset: const Offset(0, -34),
-                    child: Column(
-                      children: [
-                        if (monitor.isMonitoring)
-                          _reveal(
-                            1,
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _LiveSearchBanner(
-                                monitor: monitor,
-                                lang: lang,
-                              ),
-                            ),
-                          ),
-                        _reveal(
-                          1,
-                          _PlannerCard(
-                            fromCity: _fromCity,
-                            toCity: _toCity,
-                            stations: _stations,
-                            lang: lang,
-                            onFromChanged: _handleFromChanged,
-                            onToChanged: _handleToChanged,
-                            onSwap: _swap,
-                            dateStrip: _DateStrip(
+                    _reveal(
+                      1,
+                      _Stop(
+                        number: 2,
+                        title: lang.tr('Journey date', 'যাত্রার তারিখ'),
+                        done: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _DateStrip(
                               controller: _dateScroll,
                               selected: _date,
                               days: _dateStripDays,
@@ -640,52 +599,72 @@ class _SearchScreenState extends State<SearchScreen>
                               onSelect: _setDate,
                               onMore: _pickDate,
                             ),
-                            classPicker: _ClassPicker(
-                              classes: _classes,
-                              selected: _selectedClass,
-                              lang: lang,
-                              onSelect: (v) =>
-                                  setState(() => _selectedClass = v),
-                            ),
-                            outsideWindow: outside,
-                            cta: JourneySearchButton(
-                              label: credit.credits <= 0
-                                  ? lang.tr('Add credits', 'ক্রেডিট যোগ করুন')
-                                  : outside
-                                  ? lang.tr(
-                                      'Schedule Search',
-                                      'অনুসন্ধানের সময়সূচি',
-                                    )
-                                  : lang.tr('Search Trains', 'ট্রেন অনুসন্ধান'),
-                              icon: credit.credits <= 0
-                                  ? Icons.bolt_rounded
-                                  : outside
-                                  ? Icons.event_available_rounded
-                                  : Icons.search_rounded,
-                              loading: _loading,
-                              onPressed: _loading
-                                  ? null
-                                  : (credit.credits <= 0
-                                        ? () =>
-                                              RechargeCreditDialog.show(context)
-                                        : _search),
-                            ),
-                          ),
+                            if (outside) ...[
+                              const SizedBox(height: 10),
+                              _ScheduleNotice(lang: lang),
+                            ],
+                          ],
                         ),
-                        if (_recent.isNotEmpty)
-                          _reveal(
-                            2,
-                            _RecentRoutes(
-                              routes: _recent,
-                              lang: lang,
-                              onTap: _useRecent,
-                            ),
-                          ),
-                        _reveal(3, _HowItWorks(lang: lang)),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                    _reveal(
+                      2,
+                      _Stop(
+                        number: 3,
+                        title: lang.tr('Class', 'শ্রেণি'),
+                        done: true,
+                        child: _ClassPicker(
+                          classes: _classes,
+                          selected: _selectedClass,
+                          lang: lang,
+                          onSelect: (v) => setState(() => _selectedClass = v),
+                        ),
+                      ),
+                    ),
+                    _reveal(
+                      3,
+                      _Stop(
+                        number: 4,
+                        title: lang.tr(
+                          'Ready to depart',
+                          'যাত্রার জন্য প্রস্তুত',
+                        ),
+                        done: hasFrom && hasTo,
+                        last: true,
+                        child: _TripSummary(
+                          from: _fromCity,
+                          to: _toCity,
+                          date: _date,
+                          seatClass: _selectedClass == 'ALL'
+                              ? lang.tr('Any class', 'যেকোনো শ্রেণি')
+                              : _selectedClass,
+                          scheduled: outside,
+                          lang: lang,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _DepartBar(
+              child: JourneySearchButton(
+                label: credit.credits <= 0
+                    ? lang.tr('Add credits', 'ক্রেডিট যোগ করুন')
+                    : outside
+                    ? lang.tr('Schedule Search', 'অনুসন্ধানের সময়সূচি')
+                    : lang.tr('Search Trains', 'ট্রেন অনুসন্ধান'),
+                icon: credit.credits <= 0
+                    ? Icons.bolt_rounded
+                    : outside
+                    ? Icons.event_available_rounded
+                    : Icons.search_rounded,
+                loading: _loading,
+                onPressed: _loading
+                    ? null
+                    : (credit.credits <= 0
+                          ? () => RechargeCreditDialog.show(context)
+                          : _search),
               ),
             ),
           ],
@@ -696,156 +675,397 @@ class _SearchScreenState extends State<SearchScreen>
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Planner card
+// Station board header
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _PlannerCard extends StatelessWidget {
-  final String fromCity, toCity;
-  final List<String> stations;
+class _StationBoardHeader extends StatelessWidget {
+  final String from, to;
+  final double progress;
+  final int credits;
   final LanguageService lang;
-  final ValueChanged<String> onFromChanged, onToChanged;
-  final VoidCallback onSwap;
-  final Widget dateStrip, classPicker, cta;
-  final bool outsideWindow;
 
-  const _PlannerCard({
-    required this.fromCity,
-    required this.toCity,
-    required this.stations,
+  const _StationBoardHeader({
+    required this.from,
+    required this.to,
+    required this.progress,
+    required this.credits,
     required this.lang,
-    required this.onFromChanged,
-    required this.onToChanged,
-    required this.onSwap,
-    required this.dateStrip,
-    required this.classPicker,
-    required this.cta,
-    required this.outsideWindow,
   });
 
   @override
   Widget build(BuildContext context) {
-    final dark = isDarkOf(context);
-    return AppCard(
-      radius: Radii.xl,
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(18, top + 8, 10, 12),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF081120), Color(0xFF0F1D36), Color(0xFF1A1748)],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(Radii.xxl)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // From / To with a route rail and the swap control.
-          Stack(
-            alignment: Alignment.centerRight,
+          Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 56),
+              const Icon(
+                Icons.departure_board_rounded,
+                color: Color(0xFFFDE68A),
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StationAutocomplete(
-                      label: lang.tr('From', 'কোথা থেকে'),
-                      value: fromCity,
-                      otherValue: toCity,
-                      icon: Icons.trip_origin_rounded,
-                      stations: stations,
-                      onSelected: onFromChanged,
+                    const Text(
+                      'Rail Pro',
+                      style: TextStyle(
+                        color: Color(0xFFFDE68A),
+                        fontSize: 11,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    StationAutocomplete(
-                      label: lang.tr('To', 'কোথায় যাবেন'),
-                      value: toCity,
-                      otherValue: fromCity,
-                      icon: Icons.location_on_rounded,
-                      stations: stations,
-                      onSelected: onToChanged,
+                    Text(
+                      lang.tr('Plan your journey', 'যাত্রা পরিকল্পনা'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.4,
+                      ),
                     ),
                   ],
                 ),
               ),
-              _SwapButton(
-                onTap: onSwap,
-                turnKey: '$fromCity/$toCity',
-                tooltip: lang.tr('Swap stations', 'স্টেশন অদলবদল'),
+              NavCreditPill(
+                credits: credits,
+                onTap: () => RechargeCreditDialog.show(context),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          _Label(
-            icon: Icons.calendar_today_rounded,
-            text: lang.tr('Journey date', 'যাত্রার তারিখ'),
-          ),
-          const SizedBox(height: 10),
-          dateStrip,
-          if (outsideWindow) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.indigo.withValues(alpha: dark ? 0.18 : 0.08),
-                borderRadius: BorderRadius.circular(Radii.sm),
-                border: Border.all(
-                  color: AppColors.indigo.withValues(alpha: 0.3),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(child: _BoardStation(name: from, alignEnd: false)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Icon(
+                  Icons.east_rounded,
+                  color: Colors.white.withValues(alpha: 0.5),
                 ),
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.schedule_rounded,
-                    size: 18,
-                    color: dark ? const Color(0xFFA5B4FC) : AppColors.indigo,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      lang.tr(
-                        'Ticket sales are not open yet. We will start searching automatically when they open.',
-                        'টিকেট বিক্রি এখনো শুরু হয়নি। বিক্রি শুরু হলে স্বয়ংক্রিয়ভাবে অনুসন্ধান শুরু হবে।',
-                      ),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.35,
-                        color: AppColors.textSecondary(dark),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 20),
-          _Label(
-            icon: Icons.airline_seat_recline_extra_rounded,
-            text: lang.tr('Class', 'শ্রেণি'),
+              Expanded(child: _BoardStation(name: to, alignEnd: true)),
+              const SizedBox(width: 8),
+            ],
           ),
-          const SizedBox(height: 10),
-          classPicker,
-          const SizedBox(height: 20),
-          cta,
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: RouteTrack(progress: progress, height: 44),
+          ),
         ],
       ),
     );
   }
 }
 
-class _Label extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const _Label({required this.icon, required this.text});
+class _BoardStation extends StatelessWidget {
+  final String name;
+  final bool alignEnd;
+  const _BoardStation({required this.name, required this.alignEnd});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [SplitFlapText(stationCode(name), size: 20)],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Timeline stops
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// One stop on the planner's railway line: a numbered station node on a
+/// vertical track, a title and its content.
+class _Stop extends StatelessWidget {
+  final int number;
+  final String title;
+  final bool done;
+  final bool last;
+  final Widget? trailing;
+  final Widget child;
+
+  const _Stop({
+    required this.number,
+    required this.title,
+    required this.child,
+    this.done = false,
+    this.last = false,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
     final dark = isDarkOf(context);
-    return Row(
+    return Stack(
       children: [
-        Icon(icon, size: 15, color: AppColors.brandOn(dark)),
-        const SizedBox(width: 6),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.2,
-            color: AppColors.textSecondary(dark),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 34,
+          child: CustomPaint(
+            painter: _SpinePainter(dark: dark, last: last, lit: done),
+          ),
+        ),
+        Positioned(
+          left: 3,
+          top: 2,
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.base),
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: done ? RailGradients.brand : null,
+              color: done ? null : AppColors.cardBg(dark),
+              border: Border.all(
+                color: done
+                    ? Colors.white.withValues(alpha: 0.4)
+                    : AppColors.cardBorder(dark),
+                width: 2,
+              ),
+              boxShadow: done
+                  ? Shadows.glow(AppColors.primary, strength: .35)
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '$number',
+              style: TextStyle(
+                color: done ? Colors.white : AppColors.textMuted(dark),
+                fontWeight: FontWeight.w900,
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(46, 0, 0, last ? 0 : 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 32,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.2,
+                          color: AppColors.textPrimary(dark),
+                        ),
+                      ),
+                    ),
+                    ?trailing,
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              child,
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SpinePainter extends CustomPainter {
+  final bool dark, last, lit;
+  _SpinePainter({required this.dark, required this.last, required this.lit});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (last) return;
+    const cx = 17.0;
+    final top = 30.0, bottom = size.height + 2;
+    final sleeper = Paint()
+      ..color = dark ? const Color(0xFF2B2420) : const Color(0xFFE2D6C6);
+    for (double y = top + 4; y < bottom; y += 9) {
+      canvas.drawRect(Rect.fromLTWH(cx - 8, y, 16, 3), sleeper);
+    }
+    final rail = Paint()
+      ..strokeWidth = 2
+      ..color = lit
+          ? RailPalette.emerald.withValues(alpha: 0.85)
+          : (dark ? const Color(0xFF475569) : const Color(0xFF94A3B8));
+    canvas.drawLine(Offset(cx - 5, top), Offset(cx - 5, bottom), rail);
+    canvas.drawLine(Offset(cx + 5, top), Offset(cx + 5, bottom), rail);
+  }
+
+  @override
+  bool shouldRepaint(_SpinePainter old) =>
+      old.dark != dark || old.last != last || old.lit != lit;
+}
+
+class _ScheduleNotice extends StatelessWidget {
+  final LanguageService lang;
+  const _ScheduleNotice({required this.lang});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.indigo.withValues(alpha: dark ? 0.18 : 0.08),
+        borderRadius: BorderRadius.circular(Radii.sm),
+        border: Border.all(color: AppColors.indigo.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.schedule_rounded,
+            size: 18,
+            color: dark ? const Color(0xFFA5B4FC) : AppColors.indigo,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              lang.tr(
+                'Ticket sales are not open yet. We will start searching automatically when they open.',
+                'টিকেট বিক্রি এখনো শুরু হয়নি। বিক্রি শুরু হলে স্বয়ংক্রিয়ভাবে অনুসন্ধান শুরু হবে।',
+              ),
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: AppColors.textSecondary(dark),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Boarding-pass summary of the trip being planned.
+class _TripSummary extends StatelessWidget {
+  final String from, to, seatClass;
+  final DateTime date;
+  final bool scheduled;
+  final LanguageService lang;
+
+  const _TripSummary({
+    required this.from,
+    required this.to,
+    required this.date,
+    required this.seatClass,
+    required this.scheduled,
+    required this.lang,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
+    final ready = from.trim().isNotEmpty && to.trim().isNotEmpty;
+    Widget cell(String label, String value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10,
+              letterSpacing: 1.1,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textMuted(dark),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary(dark),
+            ),
+          ),
+        ],
+      ),
+    );
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            ready
+                ? '${stationCode(from)}  ⟶  ${stationCode(to)}'
+                : lang.tr('Choose both stations', 'দুটি স্টেশন বাছাই করুন'),
+            style: TextStyle(
+              fontSize: ready ? 22 : 15,
+              fontWeight: FontWeight.w900,
+              letterSpacing: ready ? 2 : 0,
+              color: ready
+                  ? AppColors.brandOn(dark)
+                  : AppColors.textMuted(dark),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              cell(
+                lang.tr('Date', 'তারিখ'),
+                DateFormat('EEE, d MMM').format(date),
+              ),
+              cell(lang.tr('Seat', 'আসন'), seatClass),
+              cell(
+                lang.tr('Mode', 'ধরন'),
+                scheduled
+                    ? lang.tr('Scheduled', 'নির্ধারিত')
+                    : lang.tr('Live search', 'সরাসরি'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fixed bottom bar that holds the departure call-to-action.
+class _DepartBar extends StatelessWidget {
+  final Widget child;
+  const _DepartBar({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      decoration: BoxDecoration(
+        color: AppColors.scaffoldBg(dark),
+        border: Border(
+          top: BorderSide(
+            color: AppColors.cardBorder(dark).withValues(alpha: .6),
+          ),
+        ),
+      ),
+      child: child,
     );
   }
 }
@@ -1206,190 +1426,6 @@ class _LiveSearchBanner extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Recent routes
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _RecentRoutes extends StatelessWidget {
-  final List<(String, String)> routes;
-  final LanguageService lang;
-  final ValueChanged<(String, String)> onTap;
-
-  const _RecentRoutes({
-    required this.routes,
-    required this.lang,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = isDarkOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(
-          eyebrow: lang.tr('Quick pick', 'দ্রুত নির্বাচন'),
-          title: lang.tr('Recent routes', 'সাম্প্রতিক রুট'),
-        ),
-        SizedBox(
-          height: 64,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: routes.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, i) {
-              final r = routes[i];
-              return Material(
-                color: AppColors.cardBg(dark),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(Radii.md),
-                  side: BorderSide(color: AppColors.cardBorder(dark)),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(Radii.md),
-                  onTap: () => onTap(r),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Row(
-                      children: [
-                        const IconBadge(icon: Icons.history_rounded, size: 34),
-                        const SizedBox(width: 10),
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              r.$1,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary(dark),
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 12,
-                                  color: AppColors.brandOn(dark),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  r.$2,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textMuted(dark),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// How it works
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _HowItWorks extends StatelessWidget {
-  final LanguageService lang;
-  const _HowItWorks({required this.lang});
-
-  @override
-  Widget build(BuildContext context) {
-    final steps = [
-      (
-        Icons.radar_rounded,
-        AppColors.primary,
-        lang.tr('We watch for seats', 'আমরা আসন খুঁজি'),
-        lang.tr(
-          'Pick trains and a class — Rail Pro keeps checking for released or new seats.',
-          'ট্রেন ও শ্রেণি বাছুন — রেল প্রো ফেরত বা নতুন আসনের খোঁজ রাখে।',
-        ),
-      ),
-      (
-        Icons.notifications_active_rounded,
-        AppColors.indigo,
-        lang.tr('Instant alert', 'সাথে সাথে জানানো'),
-        lang.tr(
-          'A whistle and voice alert the moment seats appear.',
-          'আসন পাওয়া মাত্র হুইসেল ও কণ্ঠে জানিয়ে দেয়।',
-        ),
-      ),
-      (
-        Icons.bolt_rounded,
-        AppColors.gold,
-        lang.tr('Auto-book', 'স্বয়ংক্রিয় বুকিং'),
-        lang.tr(
-          'Optionally reserve up to four seats, then pay on the official portal.',
-          'চাইলে সর্বোচ্চ চারটি আসন রিজার্ভ করে, পরে অফিসিয়াল পোর্টালে পেমেন্ট।',
-        ),
-      ),
-    ];
-    final dark = isDarkOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(
-          eyebrow: lang.tr('How it works', 'কীভাবে কাজ করে'),
-          title: lang.tr('Seats, on autopilot', 'স্বয়ংক্রিয় আসন সন্ধান'),
-        ),
-        for (final s in steps)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: AppCard(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  IconBadge(icon: s.$1, color: s.$2, size: 42),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.$3,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary(dark),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          s.$4,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.4,
-                            color: AppColors.textMuted(dark),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
     );
   }
 }
