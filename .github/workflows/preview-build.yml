@@ -1,0 +1,213 @@
+name: Preview build (APK + IPA)
+
+# Builds an installable APK and an unsigned IPA from the redesign branch.
+# Nothing is published: download both from the run's Artifacts section.
+
+on:
+  push:
+    branches: [claude/kind-turing-wty0ed]
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: Analyze and run the test suite before building
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rail-pro-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.1'
+  MANIFEST_URL: https://about-shihab.github.io/rail-pro/update.json
+
+jobs:
+  # ---------------------------------------------------------------
+  # 1. Version: one above the live release, so the app's mandatory
+  #    update check does not push the preview back to production.
+  # ---------------------------------------------------------------
+  version:
+    name: Pick preview version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Read the live release and pubspec
+        id: v
+        run: |
+          PUB=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//')
+          VERSION=${PUB%%+*}
+          BUILD=${PUB#*+}
+          if JSON=$(curl -fsSL --max-time 15 "$MANIFEST_URL"); then
+            LIVE_VERSION=$(echo "$JSON" | jq -r '.version // empty')
+            LIVE_BUILD=$(echo "$JSON" | jq -r '.build_number // empty')
+            [ -n "$LIVE_VERSION" ] && VERSION="$LIVE_VERSION"
+            if [[ "$LIVE_BUILD" =~ ^[0-9]+$ ]] && [ "$LIVE_BUILD" -ge "$BUILD" ]; then
+              BUILD=$((LIVE_BUILD + 1))
+            fi
+          else
+            echo "::warning::Could not read $MANIFEST_URL; using pubspec version."
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "Preview version $VERSION ($BUILD) from ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------
+  # 2a. Android APK (signed with the production key when available)
+  # ---------------------------------------------------------------
+  android:
+    name: Build Android APK
+    needs: [version]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production    # signing secrets
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Cache Flutter pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: flutter-pub-${{ runner.os }}-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze and test
+        if: ${{ github.event_name == 'push' || inputs.run_tests }}
+        run: |
+          flutter analyze --no-pub
+          flutter test --no-pub -r failures-only
+
+      - name: Restore production signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python scripts/configure_ci_signing.py
+
+      - name: Build APK
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          BUILD: ${{ needs.version.outputs.build }}
+        run: >
+          flutter build apk --release
+          --build-name "$VERSION" --build-number "$BUILD"
+
+      - name: Name the APK
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "dist/RailPro-preview-${{ needs.version.outputs.build }}-${GITHUB_SHA::7}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rail-pro-preview-apk
+          path: dist/*.apk
+          retention-days: 14
+
+  # ---------------------------------------------------------------
+  # 2b. iOS IPA (unsigned: sideload with Sideloadly / AltStore)
+  # ---------------------------------------------------------------
+  ios:
+    name: Build iOS IPA
+    needs: [version]
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # workmanager_apple needs the iOS 26 SDK.
+      - name: Select Xcode 26.3
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.3'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Cache Flutter pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: flutter-pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: cocoapods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ios/Podfile.lock') }}
+          restore-keys: |
+            cocoapods-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS app (no codesign)
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          BUILD: ${{ needs.version.outputs.build }}
+        run: >
+          flutter build ios --release --no-codesign
+          --build-name "$VERSION" --build-number "$BUILD"
+
+      - name: Package IPA
+        run: |
+          APP="build/ios/iphoneos/Runner.app"
+          test -d "$APP" || { echo "::error::$APP not found"; exit 1; }
+          OUT="build/ios/ipa"
+          mkdir -p "$OUT/Payload" dist
+          cp -R "$APP" "$OUT/Payload/"
+          (cd "$OUT" && zip -qr -y RailPro.ipa Payload)
+          cp "$OUT/RailPro.ipa" \
+            "dist/RailPro-preview-${{ needs.version.outputs.build }}-${GITHUB_SHA::7}.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rail-pro-preview-ipa
+          path: dist/*.ipa
+          retention-days: 14
